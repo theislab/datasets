@@ -1,0 +1,42 @@
+name: mibi
+namespace: loaders/spatial
+
+description: |
+  Loads the MIBI pancreas dataset and converts it
+  into a standardized spatial proteomics dataset.
+
+arguments:
+  - name: --input
+    type: file
+    required: true
+    must_exist: true
+    description: Original MIBI SpatialData Zarr dataset.
+
+  - name: --output
+    type: file
+    direction: output
+    required: true
+    must_exist: true
+    description: Converted MIBI SpatialData Zarr dataset.
+
+resources:
+  - type: python_script
+    path: script.py
+
+  - path: mibi_utils.py
+
+  - path: ../../../utils/spatialdata_utils.py
+
+  - path: ../../../utils/spatial_ground_truth.py
+
+engines:
+  - type: native
+
+runners:
+  - type: executable
+
+
+
+test_resources:
+  - type: python_script
+    path: test_mibi.py
