@@ -7,11 +7,11 @@ description: |
 
   Every element stores its coordinates in its own (intrinsic) units and has exactly one transformation, to the coordinate system `global`. Positions from different elements are compared after transforming them to `global`: in a Xenium store, for example, the transcripts and polygons are in micrometers and the table's `obsm['spatial']` is in pixels of the image, which are the units of `global`.
 
-  The observations are stored in one table, `table`, which annotates exactly one of `cell_labels`, `cell_boundaries` or `cell_circles` when the observations are cells, or `spots` when they are spots. Which images, labels, points and shapes exist depends on the technology.
+  The observations are stored in one table per modality: `table_rna` for transcript counts and `table_prot` for protein abundance. A dataset has at least one of them, and `default_table` names the one that downstream components use. Every table annotates the same element: exactly one of `cell_labels`, `cell_boundaries` or `cell_circles` when the observations are cells, or `spots` when they are spots. Which images, labels, points and shapes exist depends on the technology.
 
   Dataset metadata is stored in the `attrs` of the store. Next to the name and the description of the dataset, it records the licence of the original data, the identifiers of its source and how the data was measured. A value that the source does not report is written as `not_reported`, `unknown` or `NOASSERTION`, never guessed.
 
-  The organism, assay and tissue are annotated per observation in the `obs` of the table, so a dataset can have observations of several organisms. The dataset metadata summarises each of these columns as `dataset_<column>`: the value that every observation has, or `mixed` when the observations differ. Read `dataset_organism` first, and look at the `organism` column only when it is `mixed`.
+  The organism, assay and tissue are annotated per observation in the `obs` of the default table, so a dataset can have observations of several organisms. The dataset metadata summarises each of these columns as `dataset_<column>`: the value that every observation has, or `mixed` when the observations differ. Read `dataset_organism` first, and look at the `organism` column only when it is `mixed`.
 
   A loader translates the annotations of its source to the columns of this format. When it harmonises a column, such as the cell types, it keeps the original values in `author_<column>`.
 
@@ -106,27 +106,27 @@ info:
         required: true
       - type: string
         name: dataset_organism
-        description: 'The `organism` of every observation, or `mixed` when the observations differ: then `obs.organism` says which each has. Present exactly when the cell table has `organism`.'
+        description: 'The `organism` of every observation, or `mixed` when the observations differ: then `obs.organism` says which each has. Present exactly when the default table has `organism`.'
         required: true
       - type: string
         name: dataset_organism_ontology_term_id
-        description: 'The `organism_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.organism_ontology_term_id` says which each has. Present exactly when the cell table has `organism_ontology_term_id`.'
+        description: 'The `organism_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.organism_ontology_term_id` says which each has. Present exactly when the default table has `organism_ontology_term_id`.'
         required: true
       - type: string
         name: dataset_assay
-        description: 'The `assay` of every observation, or `mixed` when the observations differ: then `obs.assay` says which each has. Present exactly when the cell table has `assay`.'
+        description: 'The `assay` of every observation, or `mixed` when the observations differ: then `obs.assay` says which each has. Present exactly when the default table has `assay`.'
         required: false
       - type: string
         name: dataset_assay_ontology_term_id
-        description: 'The `assay_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.assay_ontology_term_id` says which each has. Present exactly when the cell table has `assay_ontology_term_id`.'
+        description: 'The `assay_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.assay_ontology_term_id` says which each has. Present exactly when the default table has `assay_ontology_term_id`.'
         required: true
       - type: string
         name: dataset_tissue
-        description: 'The `tissue` of every observation, or `mixed` when the observations differ: then `obs.tissue` says which each has. Present exactly when the cell table has `tissue`.'
+        description: 'The `tissue` of every observation, or `mixed` when the observations differ: then `obs.tissue` says which each has. Present exactly when the default table has `tissue`.'
         required: false
       - type: string
         name: dataset_tissue_ontology_term_id
-        description: 'The `tissue_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.tissue_ontology_term_id` says which each has. Present exactly when the cell table has `tissue_ontology_term_id`.'
+        description: 'The `tissue_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.tissue_ontology_term_id` says which each has. Present exactly when the default table has `tissue_ontology_term_id`.'
         required: true
       - type: string
         name: image_source
@@ -288,7 +288,7 @@ info:
         required: false
       - type: string
         name: annotation_columns
-        description: Other columns of the cell table that hold annotations, such as a coarser cell type or the labels of the authors. Each has a `<column>_source`, `<column>_method` and `<column>_source_description`.
+        description: Other columns of the default table that hold annotations, such as a coarser cell type or the labels of the authors. Each has a `<column>_source`, `<column>_method` and `<column>_source_description`.
         required: false
         multiple: true
       - type: string
@@ -299,6 +299,14 @@ info:
         name: micrometers_per_unit
         description: Size of one unit of the `global` coordinate system, in micrometers. Absent when the physical scale is unknown.
         required: false
+      - type: string
+        name: observation_unit
+        description: 'What one observation of the tables is: `cells` or `spots` (spots, beads, bins or grid pixels).'
+        required: true
+      - type: string
+        name: default_table
+        description: 'Name of the table that downstream components use, and that carries the observation metadata: `table_rna` or `table_prot`.'
+        required: true
     images:
       - type: object
         name: image
@@ -337,12 +345,12 @@ info:
             required: false
           - type: categorical
             name: feature_name
-            description: Name of the feature the transcript was detected for. Genes match `feature_name` of the table's `var`; features that are not genes (control probes, blanks) can occur in the transcripts without being in the table.
+            description: Name of the feature the transcript was detected for. Genes match `feature_name` of the `var` of `table_rna`; features that are not genes (control probes, blanks) can occur in the transcripts without being in the table.
             required: true
           - type: string
             name: cell_id
             description: |
-              The cell the transcript is assigned to, as an obs name of the table. Missing for transcripts that are not assigned to a cell.
+              The cell the transcript is assigned to, as an obs name of the default table. Missing for transcripts that are not assigned to a cell.
             required: false
           - type: boolean
             name: overlaps_nucleus
@@ -402,10 +410,27 @@ info:
             description: Radius of the spot, in the intrinsic units of the element.
             required: true
     tables:
+      # One table per modality, named as in file_multimodal_raw.yaml (rna, prot).
+      # At least one table is required; `default_table` names the one downstream
+      # components use. Every table annotates the same element, and its observations
+      # are a subset of that element's instances. The `obs` columns are required on
+      # the default table only.
+      #
+      # Limitation: only RNA and protein tables are specified, and one table per
+      # modality. Datasets of the following technologies are not loaded at all, also
+      # not in part. Future work.
+      # - Metabolites: MALDI-MSI, DESI-MSI.
+      # - Chromatin accessibility: spatial-ATAC-seq, spatial-ATAC-RNA-seq,
+      #   epigenomic MERFISH.
+      # - Histone marks: spatial CUT&Tag, spatial CUT&Tag+RNA, Spatial-Mux-seq.
+      # - Several resolutions of one measurement: Visium HD (one table per bin size).
+      #
+      # Limitation: Stereo-seq datasets are loaded with their default table (cells)
+      # only. The bin table that some stores also have (`square_025um`) is dropped.
       - type: anndata
-        name: table
-        description: Raw counts, normalised values and metadata of the observations (cells or spots). Annotates exactly one of `cell_labels`, `cell_boundaries` or `cell_circles` when the observations are cells, or `spots` when they are spots.
-        required: true
+        name: table_rna
+        description: Transcript counts, normalised values and metadata of the observations (cells or spots). Annotates exactly one of `cell_labels`, `cell_boundaries` or `cell_circles` when the observations are cells, or `spots` when they are spots.
+        required: false
         layers:
           - type: integer
             name: counts
@@ -415,7 +440,7 @@ info:
             name: normalized
             description: Normalised expression values
             required: true
-        obs:
+        obs: &table_obs
           - type: string
             name: assay
             description: Type of assay used to generate the cell data, indicating the methodology or technique employed.
@@ -563,6 +588,39 @@ info:
           - type: object
             name: knn
             description: Supplementary K nearest neighbors data.
+            required: true
+      - type: anndata
+        name: table_prot
+        description: Protein abundance and metadata of the observations (cells or spots). Annotates exactly one of `cell_labels`, `cell_boundaries` or `cell_circles` when the observations are cells, or `spots` when they are spots.
+          Not processed by the common spatial processing pipeline yet, so it is copied from the raw dataset as it is.
+        required: false
+        layers:
+          # Limitation: typed double because imaging readouts (CODEX, IMC, MIBI) are
+          # intensities. Sequenced tags (spatial CITE-seq) are integer counts, but
+          # that is not checked here.
+          - type: double
+            name: counts
+            description: Raw protein abundance, as intensities or as counts of sequenced tags.
+            required: true
+        obs: *table_obs
+        var:
+          - type: string
+            name: feature_id
+            description: Ensembl gene id of the target of the marker.
+            required: false
+          - type: string
+            name: feature_name
+            description: Name of the marker.
+            required: true
+        obsm:
+          - type: double
+            name: spatial
+            description: Spatial coordinates of the observations in the format `x, y`, in units of the `global` coordinate system.
+            required: true
+        uns:
+          - type: object
+            name: spatialdata_attrs
+            description: SpatialData's link from the table to the element it annotates (`region`, `region_key` and `instance_key`).
             required: true
     coordinate_systems:
       - type: object
