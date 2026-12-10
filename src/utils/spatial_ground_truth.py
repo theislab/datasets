@@ -14,6 +14,8 @@ IMAGES = ("image", "he_image")
 LABELS = ("cell_labels", "nucleus_labels")
 POINTS = ("transcripts",)
 SHAPES = ("cell_boundaries", "nucleus_boundaries", "cell_circles", "spots")
+# the tables, one per modality. The code still reads `TABLE` until the tables of the datasets are renamed.
+TABLES = ("table_rna", "table_prot")
 
 # the elements a table of cells or of spots annotates
 CELL_REGIONS = ("cell_labels", "cell_boundaries", "cell_circles")
@@ -76,6 +78,21 @@ COORDINATE_SYSTEM = "global"
 def present_items(inventory):
   """The items of `ITEMS` that a dataset has, whoever made them."""
   return dataset_metadata.present_items(inventory, ITEMS)
+
+
+def table_problems(tables, default_table):
+  """Problems with which tables a dataset has, one message each. `tables` are the names of the tables of the store,
+  `default_table` is that value of its dataset metadata. The format cannot say these rules, because every table is
+  optional in it. A missing `default_table` is a problem of the format, which reports it."""
+  present = [name for name in TABLES if name in tables]
+  messages = []
+  if not present:
+    messages.append(f"the dataset has none of the tables {', '.join(TABLES)}, expected at least one")
+  elif default_table is not None and default_table not in present:
+    messages.append(
+      f"default_table is '{default_table}', expected a table that the dataset has: {', '.join(present)}"
+    )
+  return messages
 
 
 def _region(inventory):

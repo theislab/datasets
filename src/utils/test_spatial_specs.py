@@ -11,7 +11,7 @@ from spatial_ground_truth import (
   POINTS,
   SHAPES,
   SPOT_REGIONS,
-  TABLE,
+  TABLES,
 )
 
 API = Path(__file__).resolve().parents[1] / "api"
@@ -35,8 +35,8 @@ def _by_name(items):
   return {item["name"]: item for item in items or []}
 
 
-def _table(spec_format):
-  return _by_name(spec_format["tables"])["table"]
+def _tables(spec_format):
+  return _by_name(spec_format["tables"])
 
 
 def _assert_same(raw_item, dataset_item, where):
@@ -69,7 +69,8 @@ def test_spatial_dataset_spec_extends_raw():
 
 
 def test_spatial_dataset_spec_adds_processed_slots():
-  table = _table(_format("file_spatial_dataset.yaml"))
+  # only the transcript counts are processed; the protein table is copied from the raw dataset
+  table = _tables(_format("file_spatial_dataset.yaml"))["table_rna"]
 
   expected = []
   for spec in PROCESSED_SPECS:
@@ -116,7 +117,7 @@ def test_ground_truth_names_match_raw_spec():
   assert names["labels"] == LABELS
   assert names["points"] == POINTS
   assert names["shapes"] == SHAPES
-  assert names["tables"] == (TABLE,)
+  assert names["tables"] == TABLES
   assert names["coordinate_systems"] == (COORDINATE_SYSTEM,)
 
 
@@ -125,5 +126,6 @@ def test_spatial_specs_name_the_elements_the_table_annotates():
   elements = set(LABELS + SHAPES)
   assert regions <= elements
   for spec in SPATIAL_SPECS:
-    for description in [_read(spec)["description"], _table(_format(spec))["description"]]:
+    tables = _tables(_format(spec))
+    for description in [_read(spec)["description"], *[table["description"] for table in tables.values()]]:
       assert set(re.findall(r"`(\w+)`", description)) & elements == regions, spec

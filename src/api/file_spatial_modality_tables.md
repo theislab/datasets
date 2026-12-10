@@ -1,7 +1,8 @@
 # Spatial spec: one table per modality
 
 Notes on the change to `file_spatial_raw.yaml` and `file_spatial_dataset.yaml` on this branch.
-Draft from the BioHack spatial data loaders track, 9 Dec 2026. Not agreed with the maintainers yet.
+From the BioHack spatial data loaders track. Agreed with Robrecht on 10 Dec 2026 (see Decisions). The spec files and
+the table check are done, the code still reads `table`.
 
 ## What changed
 
@@ -9,13 +10,15 @@ Draft from the BioHack spatial data loaders track, 9 Dec 2026. Not agreed with t
 |---|---|---|
 | Tables | one `table`, required | `table_rna` and `table_prot`, both optional, at least one |
 | Protein layer | not possible (integer `counts` only) | `counts` typed double |
-| New attrs | | `default_table`, `observation_unit` (`cells` / `spots`) |
-| Observation metadata | `obs` of `table` | `obs` of the default table |
+| New attrs | | `default_table`, `observation_unit` (`cell` / `spot`) |
+| Observation metadata | `obs` of `table` | `obs` of every table |
+| Checks outside the format | | `table_problems`: at least one table, `default_table` names one the dataset has |
 
-Only the two spec files are changed. The rest of the repository still expects `table`
-(`TABLE` in `src/utils/spatial_ground_truth.py`, `extract_table`, `replace_table`,
-`validate_dataset`, the spatial loaders, `test_spatial_specs.py`), so the tests fail on this
-branch until those follow.
+The two spec files, the spec tests and `table_problems` in `src/utils/spatial_ground_truth.py` are changed, and
+the spec tests in `src/utils` pass. The rest of the repository still expects `table` (`TABLE` in
+`src/utils/dataset_metadata.py`, `extract_table`, `replace_table`, `crop_spatial`, `validate_dataset`, the spatial
+loaders and their tests), and the test datasets in `resources_test` are stored with `table`. So `validate_dataset`
+rejects every existing dataset on this branch, and nothing calls `table_problems` yet.
 
 ## Why
 
@@ -26,9 +29,21 @@ MIBI) and hold intensities, not counts. Some RNA stores carry a second protein t
 
 ## Decisions
 
-- One spatial spec with one table per modality. Not a spec per technology or per technology group.
+Agreed with Robrecht on 10 Dec 2026:
+
+- One spatial spec with one table per modality, each optional. Not a spec per technology or per technology group.
+- `table` is renamed to `table_rna`.
+- Protein values need not be integer, even though a small share of the stores has integers.
+- The observation metadata is in the `obs` of every table. This may be less useful for the tasks.
+- "At least one table" and "`default_table` names a table of the dataset" are checked by a script, not by the format.
+- Protein tables hold the raw data. Preprocessing follows once standards are established.
+
+Ours, not discussed:
+
 - Table names follow `file_multimodal_raw.yaml`: `rna`, `prot`.
 - One protein layer, typed double.
+- `observation_unit` is `cell` or `spot`, as `spatial_ground_truth.flags` gives it.
+- The dataset metadata (`dataset_organism` and the like) summarises the default table.
 - No partial loading: a store with a deferred modality is skipped entirely.
 - Stereo-seq is loaded with its default table (cells) only.
 
@@ -55,24 +70,21 @@ For stores in scope:
 - Protein counts from sequenced tags (spatial CITE-seq) are not checked for being integer.
 - The bin table of Stereo-seq stores (`square_025um`) is dropped.
 - Auxiliary tables of the source (such as `unassigned_per_fov`, `table_viz`) are dropped.
-- "At least one table" and "`default_table` names an existing table" are stated in comments, not checked.
+- A table that is not `table_rna` or `table_prot` is not reported.
 
 ## One spec, or split into rna / prot / both
 
-Staying with one spec for now.
+One spec, as agreed.
 
 | | Pros | Cons |
 |---|---|---|
-| One spec | One loader API and one downstream type. The ~80 dataset attrs exist once. A new modality combination needs no new file. | Both tables are optional, so "at least one" needs a check in `validate_dataset`. |
+| One spec | One loader API and one downstream type. The ~80 dataset attrs exist once. A new modality combination needs no new file. | Both tables are optional, so "at least one" needs a check outside the format (`table_problems`). |
 | Split (rna / prot / both) | `required: true` on the table, checked by the spec itself. | Three raw and three dataset files with the same attrs. A loader API file per spec, or the specific spec is never checked. A fourth modality doubles the combinations. |
-
-## Open, to decide with the maintainers
-
-1. Rename `table` to `table_rna` (as on this branch), or keep `table` and only add `table_prot`.
-2. Normalisation of protein intensities: `prot_clr` is built for ADT counts.
-3. `obs` required on the default table only: the yaml lists `obs` on both tables, so this needs
-   a validator rule or a different expression in the yaml.
 
 ## Next
 
-Rename in the code, validator, spec tests. The protein branch of `process_spatial` follows later.
+1. Rename in the code: `TABLE`, the processors, `validate_dataset`, the loaders, their tests. The names of the
+   fields are still to be confirmed with Robrecht before this.
+2. Call `table_problems` from `spatialdata_utils.check_store`, which `validate_dataset` and the loaders run.
+3. Regenerate the spatial test datasets in `resources_test`, which needs the maintainers.
+4. The protein branch of `process_spatial`.

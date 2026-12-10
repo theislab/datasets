@@ -11,7 +11,7 @@ description: |
 
   Dataset metadata is stored in the `attrs` of the store. Next to the name and the description of the dataset, it records the licence of the original data, the identifiers of its source and how the data was measured. A value that the source does not report is written as `not_reported`, `unknown` or `NOASSERTION`, never guessed.
 
-  The organism, assay and tissue are annotated per observation in the `obs` of the default table, so a dataset can have observations of several organisms. The dataset metadata summarises each of these columns as `dataset_<column>`: the value that every observation has, or `mixed` when the observations differ. Read `dataset_organism` first, and look at the `organism` column only when it is `mixed`.
+  The organism, assay and tissue are annotated per observation in the `obs` of every table, so a dataset can have observations of several organisms. The dataset metadata summarises each of these columns as `dataset_<column>`: the value that every observation has, or `mixed` when the observations differ. Read `dataset_organism` first, and look at the `organism` column only when it is `mixed`.
 
   A loader translates the annotations of its source to the columns of this format. When it harmonises a column, such as the cell types, it keeps the original values in `author_<column>`.
 
@@ -106,27 +106,27 @@ info:
         required: true
       - type: string
         name: dataset_organism
-        description: 'The `organism` of every observation, or `mixed` when the observations differ: then `obs.organism` says which each has. Present exactly when the default table has `organism`.'
+        description: 'The `organism` of every observation, or `mixed` when the observations differ: then `obs.organism` says which each has. Present exactly when the cell table has `organism`.'
         required: true
       - type: string
         name: dataset_organism_ontology_term_id
-        description: 'The `organism_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.organism_ontology_term_id` says which each has. Present exactly when the default table has `organism_ontology_term_id`.'
+        description: 'The `organism_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.organism_ontology_term_id` says which each has. Present exactly when the cell table has `organism_ontology_term_id`.'
         required: true
       - type: string
         name: dataset_assay
-        description: 'The `assay` of every observation, or `mixed` when the observations differ: then `obs.assay` says which each has. Present exactly when the default table has `assay`.'
+        description: 'The `assay` of every observation, or `mixed` when the observations differ: then `obs.assay` says which each has. Present exactly when the cell table has `assay`.'
         required: false
       - type: string
         name: dataset_assay_ontology_term_id
-        description: 'The `assay_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.assay_ontology_term_id` says which each has. Present exactly when the default table has `assay_ontology_term_id`.'
+        description: 'The `assay_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.assay_ontology_term_id` says which each has. Present exactly when the cell table has `assay_ontology_term_id`.'
         required: true
       - type: string
         name: dataset_tissue
-        description: 'The `tissue` of every observation, or `mixed` when the observations differ: then `obs.tissue` says which each has. Present exactly when the default table has `tissue`.'
+        description: 'The `tissue` of every observation, or `mixed` when the observations differ: then `obs.tissue` says which each has. Present exactly when the cell table has `tissue`.'
         required: false
       - type: string
         name: dataset_tissue_ontology_term_id
-        description: 'The `tissue_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.tissue_ontology_term_id` says which each has. Present exactly when the default table has `tissue_ontology_term_id`.'
+        description: 'The `tissue_ontology_term_id` of every observation, or `mixed` when the observations differ: then `obs.tissue_ontology_term_id` says which each has. Present exactly when the cell table has `tissue_ontology_term_id`.'
         required: true
       - type: string
         name: image_source
@@ -288,7 +288,7 @@ info:
         required: false
       - type: string
         name: annotation_columns
-        description: Other columns of the default table that hold annotations, such as a coarser cell type or the labels of the authors. Each has a `<column>_source`, `<column>_method` and `<column>_source_description`.
+        description: Other columns of the cell table that hold annotations, such as a coarser cell type or the labels of the authors. Each has a `<column>_source`, `<column>_method` and `<column>_source_description`.
         required: false
         multiple: true
       - type: string
@@ -301,11 +301,11 @@ info:
         required: false
       - type: string
         name: observation_unit
-        description: 'What one observation of the tables is: `cells` or `spots` (spots, beads, bins or grid pixels).'
+        description: 'What one observation of the tables is: `cell` or `spot` (a spot, bead, bin or grid pixel).'
         required: true
       - type: string
         name: default_table
-        description: 'Name of the table that downstream components use, and that carries the observation metadata: `table_rna` or `table_prot`.'
+        description: 'Name of the table that downstream components use: `table_rna` or `table_prot`.'
         required: true
     images:
       - type: object
@@ -411,10 +411,11 @@ info:
             required: true
     tables:
       # One table per modality, named as in file_multimodal_raw.yaml (rna, prot).
-      # At least one table is required; `default_table` names the one downstream
-      # components use. Every table annotates the same element, and its observations
-      # are a subset of that element's instances. The `obs` columns are required on
-      # the default table only.
+      # Both are optional here, so the format cannot say two rules that hold for every
+      # dataset: it has at least one of the tables, and `default_table` names one that
+      # it has. `table_problems` in src/utils/spatial_ground_truth.py checks them.
+      # Every table annotates the same element, its observations are a subset of that
+      # element's instances, and it has the observation metadata in its `obs`.
       #
       # Limitation: only RNA and protein tables are specified, and one table per
       # modality. Datasets of the following technologies are not loaded at all, also

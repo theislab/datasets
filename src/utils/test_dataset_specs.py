@@ -26,12 +26,12 @@ SPECS = {
   "file_multimodal_raw.yaml": ("uns", "the global `uns`", "the global `obs`", dataset_metadata.ITEMS, []),
   "file_multimodal_dataset.yaml": ("uns", "the global `uns`", "the global `obs`", dataset_metadata.ITEMS, []),
   "file_spatial_raw.yaml": (
-    "attrs", "the `attrs` of the store", "the `obs` of the table", spatial_ground_truth.ITEMS,
-    ["ground_truth_level", "micrometers_per_unit"],
+    "attrs", "the `attrs` of the store", "the `obs` of every table", spatial_ground_truth.ITEMS,
+    ["ground_truth_level", "micrometers_per_unit", "observation_unit", "default_table"],
   ),
   "file_spatial_dataset.yaml": (
-    "attrs", "the `attrs` of the store", "the `obs` of the table", spatial_ground_truth.ITEMS,
-    ["ground_truth_level", "micrometers_per_unit"],
+    "attrs", "the `attrs` of the store", "the `obs` of every table", spatial_ground_truth.ITEMS,
+    ["ground_truth_level", "micrometers_per_unit", "observation_unit", "default_table"],
   ),
 }
 # the specs that get the dataset metadata of `file_raw.yaml` by merging it
@@ -55,8 +55,12 @@ def _store(name):
 def _columns(name):
   spec_format = _read(name)["info"]["format"]
   if "tables" in spec_format:
-    (table,) = [table for table in spec_format["tables"] if table["name"] == spatial_ground_truth.TABLE]
-    return {column["name"]: column for column in table["obs"]}
+    # every table has the observation metadata, so the tables have the same columns
+    tables = {table["name"]: table["obs"] for table in spec_format["tables"]}
+    assert tuple(tables) == spatial_ground_truth.TABLES, name
+    first, *others = tables.values()
+    assert all(other == first for other in others), name
+    return {column["name"]: column for column in first}
   return {column["name"]: column for column in spec_format["obs"]}
 
 

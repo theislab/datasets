@@ -8,10 +8,12 @@ from spatial_ground_truth import (
   GROUND_TRUTH,
   ITEMS,
   LEVELS,
+  TABLES,
   check,
   flags,
   ground_truth_level,
   present_items,
+  table_problems,
 )
 
 DESCRIPTION = "Made by someone."
@@ -405,6 +407,35 @@ def test_check_consistent(make, level):
   inventory = make()
   assert check(inventory) == []
   assert inventory["store"]["ground_truth_level"] == level
+
+
+@pytest.mark.parametrize(("tables", "default_table"), [
+  (["table_rna"], "table_rna"),
+  (["table_prot"], "table_prot"),
+  (["table_rna", "table_prot"], "table_prot"),
+  # the format reports a missing default_table
+  (["table_rna"], None),
+])
+def test_table_problems_accepts_a_default_table_that_the_dataset_has(tables, default_table):
+  assert table_problems(tables, default_table) == []
+
+
+@pytest.mark.parametrize("tables", [[], ["table"], ["square_008um"]])
+def test_table_problems_needs_one_of_the_tables(tables):
+  (message,) = table_problems(tables, "table_rna")
+  assert message == "the dataset has none of the tables table_rna, table_prot, expected at least one"
+
+
+@pytest.mark.parametrize(("tables", "default_table"), [
+  (["table_rna"], "table_prot"), (["table_prot"], "table_rna"), (["table_rna", "table_prot"], "table"),
+])
+def test_table_problems_needs_a_default_table_that_the_dataset_has(tables, default_table):
+  (message,) = table_problems(tables, default_table)
+  assert message == f"default_table is '{default_table}', expected a table that the dataset has: {', '.join(tables)}"
+
+
+def test_table_problems_ignores_the_order_of_the_tables():
+  assert table_problems(list(reversed(TABLES)), TABLES[0]) == []
 
 
 @pytest.mark.parametrize("make", [_vendor_only, _unannotated])
