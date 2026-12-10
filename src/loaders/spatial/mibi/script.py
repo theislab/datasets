@@ -1,44 +1,69 @@
-
 import sys
-import argparse
 from pathlib import Path
 
+import numpy as np
 import spatialdata as sd
 from scipy import sparse
 
-# Import our independent validation functions
 ## VIASH START
+# without viash, from the root of the repository:
+#   python src/loaders/spatial/mibi/script.py <uid> <output> [<store on disk>]
 
-par = None
+par = {
+    "uid": sys.argv[1] if len(sys.argv) > 1 else "YeTYlDozrUtWkCmu0000",
+    "output": sys.argv[2] if len(sys.argv) > 2 else "raw.spatialdata.zarr",
+    "input": sys.argv[3] if len(sys.argv) > 3 else None,
+    # the catalog cannot say this for a human dataset
+    "dataset_data_access": "open",
+}
 
 meta = {
-    "resources_dir": str(
-        Path(__file__).resolve().parents[3] / "utils"
-    )
+    "resources_dir": str(Path(__file__).resolve().parents[3] / "utils")
 }
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "spatialdata_db"))
 
 ## VIASH END
 
 sys.path.insert(0, meta["resources_dir"])
 
+import dataset_metadata
 import mibi_utils
+import sddb_arguments
 import spatialdata_utils as op
+from dataset_metadata import NOT_APPLICABLE
+from mibi_utils import LAYER, TABLE
+from spatial_ground_truth import ITEMS, present_items
+
+TECHNOLOGY = "ionpath_mibiscope"
+
+# the table of a store of spatialdata-db, when its catalog does not name one
+SOURCE_TABLE = "table"
+
+# end of the name of an element in spatialdata-db -> its name in the spec
+IMAGES = {"_image": "image"}
+LABELS = {"_whole_cell_labels": "cell_labels", "_nuclear_labels": "nucleus_labels"}
+SHAPES = {"cell_boundaries": "cell_boundaries"}
 
 
 # 1. Standardize spatial element names
 def standardize_elements(sdata):
 
-    prefix = "2022-09-12T10-33-35_BMS_Pt3_S2_R1_tile5x5"
+    for elements, names in [(sdata.images, IMAGES), (sdata.labels, LABELS), (sdata.shapes, SHAPES)]:
 
-    image_name = prefix + "_image"
-    label_name = prefix + "_whole_cell_labels"
+        for name in list(elements):
 
-    sdata.images["image"] = sdata.images.pop(image_name)
+            targets = [target for end, target in names.items() if name.endswith(end)]
 
-    sdata.labels["cell_labels"] = sdata.labels.pop(label_name)
+            if not targets:
+                print(f"Dropping element '{name}'.")
+                del elements[name]
 
-    if "cell_boundaries_for_vitessce" in sdata.shapes:
-        del sdata.shapes["cell_boundaries_for_vitessce"]
+            elif targets[0] != name:
+                if targets[0] in elements:
+                    raise ValueError(f"Several elements would be '{targets[0]}', such as '{name}'.")
+                elements[targets[0]] = elements.pop(name)
 
     op.to_global(sdata)
 
@@ -46,24 +71,28 @@ def standardize_elements(sdata):
 
 
 # 2. Prepare protein intensity measurements
-def prepare_table(sdata):
+def prepare_table(sdata, name):
 
-    table = sdata.tables["table"]
+    table = sdata.tables[name]
 
+    # the intensities as spatialdata-db stores them, unchanged
     matrix = sparse.csr_matrix(
-        table.layers["csc_counts"],
-        copy=True
+        table.layers["csc_counts"] if "csc_counts" in table.layers else table.X,
+        dtype=np.float64
     )
 
-    for name in list(table.layers.keys()):
-        if name is not None:
-            del table.layers[name]
+    for layer in list(table.layers.keys()):
+        del table.layers[layer]
 
     table.X = None
 
-    table.layers["intensities"] = matrix
+    table.layers[LAYER] = matrix
 
-    table.var["feature_name"] = table.var["marker_name"]
+    if "marker_name" in table.var:
+        table.var["feature_name"] = table.var["marker_name"].astype(str)
+    else:
+        table.var["feature_name"] = table.var_names.astype(str)
+
     table.var["feature_id"] = table.var_names.astype(str)
 
     print("Protein intensity table prepared.")
@@ -72,18 +101,9 @@ def prepare_table(sdata):
 
 
 # 3. Add biological metadata
-def add_metadata(table):
+def add_metadata(table, arguments):
 
-    metadata = {
-        "organism": "human",
-        "organism_ontology_term_id": "NCBITaxon:9606",
-        "assay": "MIBI-TOF",
-        "assay_ontology_term_id": "EFO:0023000",
-        "tissue": "pancreas",
-        "tissue_ontology_term_id": "UBERON:0001264"
-    }
-
-    op.add_obs_constants(table, metadata)
+    op.add_obs_constants(table, arguments)
 
     print("Biological metadata added.")
 
@@ -91,26 +111,33 @@ def add_metadata(table):
 # 4. Calculate spatial coordinates
 def add_coordinates(sdata, table):
 
+    boundaries = sdata.shapes["cell_boundaries"]
+
     centroids = sd.get_centroids(
-        sdata.shapes["cell_boundaries"],
+        boundaries,
         coordinate_system="global"
     ).compute()
 
-    cell_ids = table.obs["cell_id"].astype(
-        centroids.index.dtype
+    table.obs["cell_id"] = table.obs["cell_id"].astype(
+        boundaries.index.dtype
     )
 
     table.obsm["spatial"] = centroids.loc[
-        cell_ids, ["x", "y"]
+        table.obs["cell_id"], ["x", "y"]
     ].to_numpy(dtype=float)
 
     print("Spatial coordinates added.")
+
+    # the table annotates the outlines, by the cell id, whatever element it annotated in spatialdata-db
+    table.uns.pop("spatialdata_attrs", None)
+
+    return op.annotate(table, "cell_boundaries", instance_key="cell_id")
 
 
 # 5. Run our validation functions
 def validate_dataset(sdata):
 
-    table = sdata.tables["table"]
+    table = sdata.tables[TABLE]
 
     mibi_utils.validate_intensities(table)
 
@@ -124,19 +151,27 @@ def validate_dataset(sdata):
 
 
 # 6. Combine all conversion steps
-def convert(sdata):
+def convert(sdata, name, arguments, ds):
 
     standardize_elements(sdata)
 
-    table = prepare_table(sdata)
+    table = prepare_table(sdata, name)
 
-    add_metadata(table)
+    add_metadata(table, arguments)
 
-    add_coordinates(sdata, table)
+    table = add_coordinates(sdata, table)
 
-    mibi_utils.add_mibi_provenance(sdata)
+    for other in list(sdata.tables):
+        del sdata.tables[other]
+
+    sdata.tables[TABLE] = table
 
     validate_dataset(sdata)
+
+    # who made the items that the dataset has, unless that was passed
+    sdata.attrs = {}
+    present = present_items(op.inventory(sdata))
+    op.set_dataset_attrs(sdata, sddb_arguments.not_audited(present, ITEMS, ds) | arguments)
 
     return sdata
 
@@ -144,23 +179,42 @@ def convert(sdata):
 # 7. Execute the loader
 if __name__ == "__main__":
 
-    if par is None:
-        parser = argparse.ArgumentParser()
+    import sddb
 
-        parser.add_argument("--input", required=True)
-        parser.add_argument("--output", required=True)
+    cat = sddb.Catalog()
+    ds = cat.dataset(par["uid"])
 
-        par = vars(parser.parse_args())
+    print(f"spatialdata-db dataset {ds.uid}: {ds.title} ({ds.technology})")
 
-    if Path(par["output"]).exists():
-        raise FileExistsError("Output already exists.")
+    if ds.technology != TECHNOLOGY:
+        raise ValueError(f"Dataset {ds.uid} is '{ds.technology}', this loader only knows '{TECHNOLOGY}'.")
 
-    print("Loading original MIBI dataset...")
+    # the metadata: from the catalog, not known, or passed. The features are proteins, not genes.
+    catalog = sddb_arguments.from_catalog(cat, ds)
+    arguments = (
+        catalog
+        | sddb_arguments.not_known(catalog, gene_annotation=NOT_APPLICABLE)
+        | sddb_arguments.passed(par)
+    )
 
-    sdata = sd.read_zarr(par["input"])
+    problems = dataset_metadata.check_arguments(arguments, ITEMS)
+    if arguments.get("dataset_data_access") is None:
+        problems.append("the dataset is human, pass --dataset_data_access (open or controlled)")
+    op.raise_problems(problems, "The arguments are not valid:")
 
-    sdata = convert(sdata)
+    if par.get("input") is not None:
+        print("Loading the MIBI dataset in", par["input"])
+        sdata = sd.read_zarr(par["input"])
+    else:
+        print("Downloading the MIBI dataset, which needs a LaminHub login...")
+        sdata = ds.to_sdata()
+
+    name = ds.default_table if isinstance(ds.default_table, str) else SOURCE_TABLE
+    sdata = convert(sdata, name, arguments, ds)
 
     op.write(sdata, par["output"])
+
+    # after writing, so that a store that is refused can be looked at
+    op.check_store(sd.read_zarr(par["output"]), f"'{par['output']}' is not a valid dataset:")
 
     print("Converted dataset saved to:", par["output"])

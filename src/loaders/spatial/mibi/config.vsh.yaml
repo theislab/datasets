@@ -1,42 +1,66 @@
 name: mibi
 namespace: loaders/spatial
-
 description: |
-  Loads the MIBI pancreas dataset and converts it
-  into a standardized spatial proteomics dataset.
+  Load a MIBI-TOF dataset of spatialdata-db (https://www.spatialdata-db.com) as a raw spatial dataset: the
+  multiplexed image, the cell segmentation (masks and outlines) and the protein abundance per cell in `table_prot`.
+  The values are intensities, not counts, and are stored as they are.
 
-arguments:
-  - name: --input
-    type: file
-    required: true
-    must_exist: true
-    description: Original MIBI SpatialData Zarr dataset.
-
-  - name: --output
-    type: file
-    direction: output
-    required: true
-    must_exist: true
-    description: Converted MIBI SpatialData Zarr dataset.
-
+  The dataset metadata is passed as arguments, as an audit of the dataset gives it. What is not passed comes from
+  the catalog of spatialdata-db or is written as not known, as in the `spatialdata_db` loader.
+argument_groups:
+  - name: Inputs
+    arguments:
+      - name: --uid
+        type: string
+        description: The identifier of the dataset in spatialdata-db.
+        required: true
+        example: YeTYlDozrUtWkCmu0000
+      - name: --input
+        type: file
+        direction: input
+        description: |
+          The store of the dataset, when it is already on disk. Without it the loader downloads the store, which
+          needs a LaminHub login (`lamin login`).
+        required: false
+  - __merge__: /src/loaders/spatial/spatialdata_db/arguments_metadata.yaml
+  - __merge__: /src/loaders/spatial/spatialdata_db/arguments_sources.yaml
+  - __merge__: /src/api/arguments_spatial_sources.yaml
+  - name: Outputs
+    arguments:
+      - name: --output
+        __merge__: /src/api/file_spatial_raw.yaml
+        direction: output
+        required: true
 resources:
   - type: python_script
     path: script.py
-
   - path: mibi_utils.py
-
-  - path: ../../../utils/spatialdata_utils.py
-
-  - path: ../../../utils/spatial_ground_truth.py
-
-engines:
-  - type: native
-
-runners:
-  - type: executable
-
-
-
+  - path: /src/loaders/spatial/spatialdata_db/sddb_arguments.py
+  - path: /src/utils/spatialdata_utils.py
+  - path: /src/utils/spatial_ground_truth.py
+  - path: /src/utils/dataset_metadata.py
 test_resources:
   - type: python_script
     path: test_mibi.py
+  - path: /src/utils/spatialdata_utils.py
+  - path: /src/utils/spatial_ground_truth.py
+  - path: /src/utils/dataset_metadata.py
+  - path: /src/utils/spatialdata_test_data.py
+engines:
+  - type: docker
+    image: openproblems/base_python_spatial:1
+    setup:
+      - type: python
+        packages:
+          - spatialdata-db @ git+https://github.com/theislab/spatialdata-db-client@8bb0044
+          - lamindb
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midmem, midcpu, midtime]
+info:
+  type: dataset_loader
+  type_info:
+    label: Spatial dataset loader
+    summary: A component which generates a "Raw spatial dataset".
