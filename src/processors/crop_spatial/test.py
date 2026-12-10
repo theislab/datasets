@@ -73,10 +73,10 @@ def imaging_boundaries():
   polygons by cell id, which is the instance key of the transcripts. One transcript inside the box is assigned to a
   cell whose polygon lies outside it."""
   sdata = spatialdata_test_data.imaging()
-  table = sdata.tables["table"]
+  table = sdata.tables["table_rna"]
   del table.uns["spatialdata_attrs"]
   table.obs["cell_id"] = table.obs_names
-  sdata.tables["table"] = spatialdata_utils.annotate(table, "cell_boundaries", instance_key="cell_id")
+  sdata.tables["table_rna"] = spatialdata_utils.annotate(table, "cell_boundaries", instance_key="cell_id")
 
   box = BOXES["imaging_boundaries"]
   outside = sorted(set(table.obs_names) - intersecting(sdata, "cell_boundaries", box), key=int)[0]
@@ -113,7 +113,7 @@ for make in STORES:
   assert spatialdata_test_data.element_names(sdata_out) == spatialdata_test_data.element_names(sdata_in)
 
   print(">> The table keeps the observations whose annotated instance intersects the box", flush=True)
-  table_in, table_out = sdata_in.tables["table"], sdata_out.tables["table"]
+  table_in, table_out = sdata_in.tables["table_rna"], sdata_out.tables["table_rna"]
   attrs = table_out.uns["spatialdata_attrs"]
   region, instance_key = attrs["region"], attrs["instance_key"]
   assert 0 < table_out.n_obs < table_in.n_obs, (table_out.n_obs, table_in.n_obs)
@@ -239,7 +239,7 @@ for name, store, items in [("no_transcripts", sdata, ["transcripts", "transcript
 
 print(">> A crop that loses every cell of an annotation and of an organism updates the attrs", flush=True)
 sdata = spatialdata_test_data.imaging()
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 in_box = table.obs["instance_id"].isin(intersecting(sdata, "cell_labels", BOXES["imaging"])).to_numpy()
 # the cell types are only outside the box, where the cells are of another organism and tissue
 for column in ["cell_type", "cell_type_ontology_term_id"]:
@@ -282,9 +282,9 @@ assert "Cropping leaves" not in out.stderr, out.stdout + out.stderr
 
 print(">> A table without a row for an instance in the box fails", flush=True)
 sdata = spatialdata_test_data.imaging()
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 label = min(intersecting(sdata, "cell_labels", BOXES["imaging"]))
-sdata.tables["table"] = table[table.obs["instance_id"] != label].copy()
+sdata.tables["table_rna"] = table[table.obs["instance_id"] != label].copy()
 out = crop(write_store(sdata, "missing_row"), temp_dir / "missing_row_crop.spatialdata.zarr", BOXES["imaging"])
 assert out.returncode != 0
 assert "ValueError: The" in out.stderr and "do not correspond one to one" in out.stderr, out.stdout + out.stderr
@@ -299,7 +299,7 @@ output = temp_dir / "no_points_attrs_crop.spatialdata.zarr"
 out = crop(write_store(sdata, "no_points_attrs"), output, BOXES["imaging"])
 assert out.returncode == 0, out.stdout + out.stderr
 cell_id = sd.read_zarr(output).points["transcripts"]["cell_id"].compute()
-assert cell_id.dropna().isin(sd.read_zarr(output).tables["table"].obs_names).all()
+assert cell_id.dropna().isin(sd.read_zarr(output).tables["table_rna"].obs_names).all()
 
 print(">> Transcripts with a categorical cell_id are cropped", flush=True)
 sdata = spatialdata_test_data.imaging()
@@ -313,6 +313,6 @@ output = temp_dir / "categorical_cell_id_crop.spatialdata.zarr"
 out = crop(write_store(sdata, "categorical_cell_id"), output, BOXES["imaging"])
 assert out.returncode == 0, out.stdout + out.stderr
 cell_id = sd.read_zarr(output).points["transcripts"]["cell_id"].compute()
-assert cell_id.dropna().isin(sd.read_zarr(output).tables["table"].obs_names).all()
+assert cell_id.dropna().isin(sd.read_zarr(output).tables["table_rna"].obs_names).all()
 
 print(">> All tests passed", flush=True)

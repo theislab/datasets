@@ -262,7 +262,7 @@ def check_common(output, sdata, source, region, instance_key, radius, flags, obs
   """What every store has: the elements, attrs, coordinate systems, the circles and the table annotating them, the
   integer counts, the ontology columns, the flags and the format."""
   names = {name for _, name, _ in sdata.gen_elements()}
-  assert names == {region, "table", *sdata.images}, names
+  assert names == {region, "table_rna", *sdata.images}, names
 
   fields = [key for key, field in dataset_metadata.FIELDS.items() if field.argument]
   expected = {
@@ -270,6 +270,8 @@ def check_common(output, sdata, source, region, instance_key, radius, flags, obs
     "dataset_schema_version": dataset_metadata.SCHEMA_VERSION,
     **{f"dataset_{column}": PAR[column] for column in ONTOLOGY_COLUMNS},
     **{key: PAR[key] for key in PAR if key.startswith(("counts_", "positions_"))},
+    "default_table": "table_rna",
+    "observation_unit": flags["observation_unit"],
     "ground_truth_level": flags["ground_truth_level"],
     **attrs,
   }
@@ -281,7 +283,7 @@ def check_common(output, sdata, source, region, instance_key, radius, flags, obs
   shapes = sdata.shapes[region]
   assert np.array_equal(affine(shapes), np.eye(3))
 
-  table = sdata.tables["table"]
+  table = sdata.tables["table_rna"]
   assert table.X is None
   assert list(table.layers) == ["counts"]
   assert np.issubdtype(table.layers["counts"].dtype, np.integer), table.layers["counts"].dtype
@@ -361,7 +363,7 @@ cells_flags = {
 }
 output, sdata = load(cells_file, "cells", **cells_args)
 print(sdata, flush=True)
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 plane = cells.obs_names.str.endswith("_z2")
 assert list(table.obs_names) == list(cells.obs_names[plane])
 assert list(table.var_names) == list(cells.var_names)
@@ -397,7 +399,7 @@ assert spatial_ground_truth.flags(spatialdata_utils.inventory(sdata)) == {
 
 print(">> The other imaging plane holds the other observations", flush=True)
 _, sdata_z5 = load(cells_file, "cells_z5", **{**cells_args, "obs_names_pattern": "_z5$"})
-assert list(sdata_z5.tables["table"].obs_names) == list(cells.obs_names[~plane])
+assert list(sdata_z5.tables["table_rna"].obs_names) == list(cells.obs_names[~plane])
 
 print(">> Loading twice gives identical stores", flush=True)
 output, _ = load(cells_file, "cells_once", **cells_args)
@@ -410,10 +412,10 @@ assert different == [], different
 print(">> A disease is stored as constant columns of obs only when given, and not in the attrs", flush=True)
 DISEASE = {"disease": "normal", "disease_ontology_term_id": "PATO:0000461"}
 plain_sdata = sd.read_zarr(output)
-plain_obs = plain_sdata.tables["table"].obs
+plain_obs = plain_sdata.tables["table_rna"].obs
 assert not set(DISEASE) & set(plain_obs.columns), plain_obs.columns
 _, disease_sdata = load(cells_file, "cells_disease", **cells_args, **DISEASE)
-disease_obs = disease_sdata.tables["table"].obs
+disease_obs = disease_sdata.tables["table_rna"].obs
 assert [column for column in disease_obs.columns if column not in plain_obs.columns] == list(DISEASE)
 for key, value in DISEASE.items():
   assert disease_obs[key].dtype == "category" and set(disease_obs[key]) == {value}, (key, set(disease_obs[key]))
@@ -429,7 +431,7 @@ spots_args = {
   **DOMAIN_SOURCES,
 }
 output, sdata = load(spots_file, "spots", **spots_args)
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 assert list(table.obs_names) == list(spots.obs_names)
 assert np.array_equal(dense(table.layers["counts"]), spots.layers["raw_counts"])
 assert table.var.index.name is None
@@ -444,7 +446,7 @@ check_common(
 
 print(">> A spots file with only a computed clustering has no ground truth", flush=True)
 output, sdata = load(minimal_file, "minimal", observation_unit="spot", radius=7.5)
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 assert (table.layers["counts"] != minimal.X).nnz == 0
 check_common(output, sdata, minimal, "spots", "spot_id", 7.5, FLAGS, [], {})
 
@@ -455,13 +457,13 @@ with_raw.X = sp.csr_matrix(np.log1p(minimal.X.toarray()))
 raw_file = temp_dir / "with_raw.h5ad"
 with_raw.write_h5ad(raw_file)
 output, sdata = load(raw_file, "raw", observation_unit="spot", radius=7.5, counts_layer="raw")
-assert (sdata.tables["table"].layers["counts"] != minimal.X).nnz == 0
+assert (sdata.tables["table_rna"].layers["counts"] != minimal.X).nnz == 0
 fails(raw_file, "The counts in X are not whole numbers", observation_unit="spot", radius=7.5)
 
 print(">> A Visium file: the H&E image in place, gene ids and symbols", flush=True)
 visium_args = {"observation_unit": "spot", "radius": 28.8, "obs_columns": ["array_row", "array_col"]}
 output, sdata = load(visium_file, "visium", stain="he", **visium_args, **HE_SOURCES)
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 assert list(table.var_names) == list(visium.var["gene_ids"])
 assert list(table.var.columns) == ["feature_id", "feature_name"], table.var.columns
 assert list(table.var["feature_id"]) == list(visium.var["gene_ids"])
@@ -488,7 +490,7 @@ assert (array[:, y, x] == 30).all()
 
 print(">> An immunofluorescence image is stored as image", flush=True)
 _, sdata_if = load(visium_file, "visium_if", observation_unit="spot", radius=28.8, stain="if", **IF_SOURCES)
-assert {name for _, name, _ in sdata_if.gen_elements()} == {"image", "spots", "table"}
+assert {name for _, name, _ in sdata_if.gen_elements()} == {"image", "spots", "table_rna"}
 assert spatial_ground_truth.flags(spatialdata_utils.inventory(sdata_if)) == {**FLAGS, "has_morphology_image": True}
 
 print(">> The channels of an image that does not have three are numbered", flush=True)
@@ -517,7 +519,7 @@ output, sdata = load(
   minimal_file, "joined", observation_unit="spot", radius=7.5, input_labels=labels_file, labels_column="cluster",
   **third_party,
 )
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 expected = labels.obs["cluster"].reindex(minimal.obs_names).astype(object)
 assert list(table.obs["cell_type"].astype(object).fillna("<na>")) == list(expected.fillna("<na>"))
 assert table.obs["cell_type"].notna().sum() == len(labelled)
@@ -534,7 +536,7 @@ filters = {
   "gene_filter_min_spots": quantile(counts > 0, 0, 0.2),
 }
 output, sdata = load(cells_file, "filtered", **cells_args, **filters, remove_mitochondrial="true")
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 keep_cells = counts.sum(axis=1) >= filters["spot_filter_min_counts"]
 keep_cells[keep_cells] = (counts[keep_cells] > 0).sum(axis=1) >= filters["spot_filter_min_genes"]
 keep_genes = counts[keep_cells].sum(axis=0) >= filters["gene_filter_min_counts"]

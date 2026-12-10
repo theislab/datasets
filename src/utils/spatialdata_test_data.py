@@ -135,7 +135,7 @@ def imaging():
     },
     points={"transcripts": transcripts},
     shapes={"cell_boundaries": ShapesModel.parse(boundaries, transformations=to_global)},
-    tables={"table": annotate(table, "cell_labels")},
+    tables={"table_rna": annotate(table, "cell_labels")},
   )
   vendor, algorithmic = ("vendor", None), ("vendor", "algorithmic")
   par = _sources(
@@ -168,7 +168,7 @@ def spots():
   sdata = sd.SpatialData(
     images={"he_image": Image2DModel.parse(he_image, dims=("c", "y", "x"), c_coords=["r", "g", "b"])},
     shapes={"spots": circles(centres, names, radius=5.0)},
-    tables={"table": annotate(table, "spots")},
+    tables={"table_rna": annotate(table, "spots")},
   )
   par = _sources(
     PAR, he_image=("author", None), positions=("vendor", None), counts=("vendor", None),
@@ -192,7 +192,7 @@ def cells():
 
   sdata = sd.SpatialData(
     shapes={"cell_circles": circles(centres, names, radius=5.0)},
-    tables={"table": annotate(table, "cell_circles")},
+    tables={"table_rna": annotate(table, "cell_circles")},
   )
   par = _sources(PAR, positions=("author", None), counts=("author", None), cell_type=("author", "manual"))
   set_dataset_attrs(sdata, par)
@@ -202,7 +202,7 @@ def cells():
 def vendor_only():
   """The imaging store without cell types: it only has what is the vendor's."""
   sdata = imaging()
-  table = sdata.tables["table"]
+  table = sdata.tables["table_rna"]
   table.obs = table.obs.drop(columns=["cell_type", "cell_type_ontology_term_id"])
   update_attrs(sdata)
   return sdata
@@ -211,7 +211,7 @@ def vendor_only():
 def unannotated():
   """The spots store without spatial domains: it has no annotations at all."""
   sdata = spots()
-  table = sdata.tables["table"]
+  table = sdata.tables["table_rna"]
   table.obs = table.obs.drop(columns="spatial_domain")
   update_attrs(sdata)
   return sdata

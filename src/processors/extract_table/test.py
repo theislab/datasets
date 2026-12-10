@@ -54,7 +54,7 @@ out = extract(input, output)
 assert out.returncode == 0, out.stdout + out.stderr
 
 print(">> The extracted table is the table of the store", flush=True)
-expected = sd.read_zarr(input).tables["table"]
+expected = sd.read_zarr(input).tables["table_rna"]
 actual = ad.read_zarr(output)
 assert "spatialdata_attrs" in actual.uns and "spatial" in actual.obsm and "counts" in actual.layers
 assert_tables_equal(actual, expected)

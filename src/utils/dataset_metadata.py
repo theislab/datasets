@@ -25,8 +25,10 @@ NOT_APPLICABLE = "not_applicable"
 NO_LICENSE = "NOASSERTION"
 HUMAN = "NCBITaxon:9606"
 
-# the table of a SpatialData store that holds the observations
-TABLE = "table"
+# the tables of a SpatialData store that hold the observations, one per modality (see `file_spatial_raw.yaml`):
+# `TABLE` has the transcript counts, the other one the protein abundance
+TABLE = "table_rna"
+TABLES = (TABLE, "table_prot")
 
 # the columns of the cell table that the dataset store summarises, as `dataset_<column>`
 CONSTANTS = ("organism", "assay", "tissue")
@@ -429,10 +431,20 @@ def constants(obs):
   return result
 
 
+def default_table(attrs, tables):
+  """The name of the table of a SpatialData store that the components use: `default_table` of its `attrs`, or the
+  first of `TABLES` among its `tables` while a loader has not set that yet."""
+  present = [name for name in TABLES if name in tables]
+  if not present:
+    raise ValueError(f"The store has none of the tables {', '.join(TABLES)}; it has {', '.join(tables) or 'no table'}")
+  name = attrs.get("default_table")
+  return name if name in present else present[0]
+
+
 def read(obj):
   """The dataset store and the cell table of an AnnData, MuData or SpatialData object, and what the store is called."""
   if hasattr(obj, "tables"):
-    return obj.attrs, obj.tables[TABLE].obs, "attrs"
+    return obj.attrs, obj.tables[default_table(obj.attrs, obj.tables)].obs, "attrs"
   return obj.uns, obj.obs, "uns"
 
 

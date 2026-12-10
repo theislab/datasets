@@ -573,7 +573,7 @@ def _corrupt_data(path):
     if chunk.is_file():
       chunk.write_bytes(b"not a chunk")
   for slot in ["X", "layers", "obsm", "obsp"]:
-    for chunk in (path / "tables" / "table" / slot).rglob("c/**/*"):
+    for chunk in (path / "tables" / "table_rna" / slot).rglob("c/**/*"):
       if chunk.is_file():
         chunk.write_bytes(b"not a chunk")
   for file in [*(path / "points").rglob("*.parquet"), *(path / "shapes").rglob("*.parquet")]:
@@ -624,7 +624,7 @@ def test_spatialdata_summary(synthetic_stores):
   assert summary["ground_truth"] == ["cell_type"]
   assert [item["name"] for item in structure["labels"]] == ["cell_labels", "nucleus_labels"]
   assert structure["points"][0]["n_rows"] == 20000
-  assert structure["tables"]["table"]["layers"][0]["name"] == "counts"
+  assert structure["tables"]["table_rna"]["layers"][0]["name"] == "counts"
   plain = {name: value for name, value in summary.items() if name not in annotate_artifacts.SUMMARY_VOCABULARIES}
   assert {annotate_artifacts.value_dtype(value) for value in plain.values()} <= {bool, int, str, dict}
 

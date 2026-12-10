@@ -802,7 +802,7 @@ sdata = sd.read_zarr(output)
 N_CASES += 1
 
 print(">> The store has the elements of the spec", flush=True)
-assert {name for _, name, _ in sdata.gen_elements()} == {"image", "transcripts", "cell_boundaries", "table"}
+assert {name for _, name, _ in sdata.gen_elements()} == {"image", "transcripts", "cell_boundaries", "table_rna"}
 
 print(">> attrs hold the dataset metadata and the provenance", flush=True)
 ONTOLOGY = list(dataset_metadata.CONSTANT_COLUMNS)
@@ -819,6 +819,8 @@ assert sdata.attrs == {
   "transcript_assignment_method": "algorithmic",
   "transcript_assignment_source_description": abc_merfish.LOADER_ITEMS["transcript_assignment"],
   "ground_truth_level": "none",
+  "default_table": "table_rna",
+  "observation_unit": "cell",
   "micrometers_per_unit": MPP,
 }, sdata.attrs
 
@@ -836,7 +838,7 @@ assert sdata.images["image"]["scale0"]["image"].coords["c"].values.tolist() == [
 assert np.array_equal(image[0], mirror["image"])
 
 print(">> The table: counts of the cells with a polygon, taxonomy levels, ontology constants, gene ids", flush=True)
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 cells = mirror["cells"]
 assert list(table.obs_names) == list(cells.index)
 assert np.issubdtype(table.layers["counts"].dtype, np.integer)
@@ -948,7 +950,7 @@ with_disease = temp_dir / "out" / "disease.spatialdata.zarr"
 out = run(mirror, with_disease, par=PAR | DISEASE)
 assert out.returncode == 0, out.stdout + out.stderr
 disease_sdata = sd.read_zarr(with_disease)
-disease_obs = disease_sdata.tables["table"].obs
+disease_obs = disease_sdata.tables["table_rna"].obs
 assert [column for column in disease_obs.columns if column not in table.obs.columns] == list(DISEASE)
 for key, value in DISEASE.items():
   assert disease_obs[key].dtype == "category" and set(disease_obs[key]) == {value}, (key, set(disease_obs[key]))

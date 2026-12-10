@@ -100,7 +100,7 @@ def test_imaging_transcripts_are_assigned_to_cells_of_the_table():
   assert str(cell_id.dtype) == "string"
   # some transcripts are not assigned to a cell, every other one to a cell of the table
   assert 0 < cell_id.isna().sum() < len(cell_id)
-  assert cell_id.dropna().isin(sdata["table"].obs_names).all()
+  assert cell_id.dropna().isin(sdata["table_rna"].obs_names).all()
 
 
 def test_imaging_polygons_and_transcripts_are_scaled_to_global():
@@ -111,7 +111,7 @@ def test_imaging_polygons_and_transcripts_are_scaled_to_global():
     assert np.allclose(affine, np.diag([scale, scale, 1])), (name, affine)
 
   # in global, each polygon holds its cell's centroid and each assigned transcript lies in its cell's mask
-  table = sdata["table"]
+  table = sdata["table_rna"]
   polygons = sd.transform(sdata["cell_boundaries"], to_coordinate_system="global")
   centroids = gpd.GeoSeries(gpd.points_from_xy(*table.obsm["spatial"].T), index=table.obs_names)
   assert polygons.geometry.contains(centroids.loc[polygons.index]).all()
@@ -144,7 +144,7 @@ def test_write_roundtrip(tmp_path):
   assert "consolidated_metadata" in root
 
   # every array of the counts layer, which is sparse, is stored in shards
-  counts = path / "tables" / "table" / "layers" / "counts"
+  counts = path / "tables" / "table_rna" / "layers" / "counts"
   arrays = [meta.parent for meta in counts.rglob("zarr.json") if json.loads(meta.read_text())["node_type"] == "array"]
   assert arrays
   for array in arrays:
@@ -319,7 +319,7 @@ def test_replace_points_keeps_points_without_keys():
 def test_read_table_reads_group(tmp_path):
   path = tmp_path / "raw.spatialdata.zarr"
   write(imaging(), path)
-  expected = sd.read_zarr(path)["table"]
+  expected = sd.read_zarr(path)["table_rna"]
 
   _assert_same_table(read_table(path), expected)
 
@@ -442,7 +442,7 @@ def _cells_without_attrs():
 
 def test_set_dataset_attrs():
   sdata = _cells_without_attrs()
-  sdata.tables["table"].obs["tissue"] = pd.Categorical(["brain"] * 60 + ["heart"] * (sdata["table"].n_obs - 60))
+  sdata.tables["table_rna"].obs["tissue"] = pd.Categorical(["brain"] * 60 + ["heart"] * (sdata["table_rna"].n_obs - 60))
   set_dataset_attrs(sdata, {**PAR, "positions_source": "author", "positions_source_description": "Made by people."},
                     micrometers_per_unit=0.2125, other=None)
   assert sdata.attrs == {
@@ -474,9 +474,44 @@ def test_set_dataset_attrs():
     "dataset_tissue": "mixed",
     "dataset_tissue_ontology_term_id": "UBERON:0000955",
     "micrometers_per_unit": 0.2125,
+    "default_table": "table_rna",
+    "observation_unit": "cell",
     "ground_truth_level": "moderate",
   }
   check_store(sdata, "The store is inconsistent:")
+
+
+def test_set_dataset_attrs_of_a_protein_table():
+  sdata = _cells_without_attrs()
+  sdata.tables["table_prot"] = sdata.tables.pop("table_rna")
+  set_dataset_attrs(sdata, {**PAR, "positions_source": "author", "positions_source_description": "Made by people."})
+  assert sdata.attrs["default_table"] == "table_prot"
+  check_store(sdata, "The store is inconsistent:")
+
+
+def test_set_dataset_attrs_takes_the_default_table():
+  sdata = _cells_without_attrs()
+  sdata.tables["table_prot"] = sdata.tables["table_rna"].copy()
+  par = {**PAR, "positions_source": "author", "positions_source_description": "Made by people."}
+  set_dataset_attrs(sdata, par)
+  assert sdata.attrs["default_table"] == "table_rna"
+  set_dataset_attrs(sdata, par, default_table="table_prot")
+  assert sdata.attrs["default_table"] == "table_prot"
+  check_store(sdata, "The store is inconsistent:")
+
+
+def test_check_store_needs_a_table():
+  sdata = cells()
+  sdata.tables["table"] = sdata.tables.pop("table_rna")
+  with pytest.raises(ValueError, match="none of the tables table_rna, table_prot"):
+    check_store(sdata, "The store is inconsistent:")
+
+
+def test_check_store_needs_a_default_table_that_exists():
+  sdata = cells()
+  sdata.attrs["default_table"] = "table_prot"
+  with pytest.raises(ValueError, match="default_table is 'table_prot', expected a table that the dataset has"):
+    check_store(sdata, "The store is inconsistent:")
 
 
 @pytest.mark.parametrize(("method", "level"), [("manual", "moderate"), ("both", "moderate"), ("unknown", "none")])
@@ -490,7 +525,7 @@ def test_set_dataset_attrs_derives_the_ground_truth_level(method, level):
 
 def test_set_dataset_attrs_needs_the_organism_in_the_table():
   sdata = _cells_without_attrs()
-  sdata.tables["table"].obs = sdata["table"].obs.drop(columns="organism")
+  sdata.tables["table_rna"].obs = sdata["table_rna"].obs.drop(columns="organism")
   set_dataset_attrs(sdata, PAR)
   assert "dataset_organism" not in sdata.attrs
   with pytest.raises(ValueError, match="the cell table has no organism column"):
@@ -500,7 +535,7 @@ def test_set_dataset_attrs_needs_the_organism_in_the_table():
 def test_update_attrs_after_losing_an_annotation():
   sdata = imaging()
   before = dict(sdata.attrs)
-  obs = sdata["table"].obs
+  obs = sdata["table_rna"].obs
   for column in ["cell_type", "cell_type_ontology_term_id"]:
     obs[column] = pd.Categorical([None] * len(obs), categories=["neuron"])
   obs["organism"] = pd.Categorical(["Homo sapiens"] * len(obs))
@@ -586,7 +621,7 @@ def test_inventory():
   assert contents["table"]["regions"] == ["cell_labels"]
   assert contents["table"]["n_cell_types"] == 3
   assert contents["table"]["n_spatial_domains"] == 0
-  assert contents["table"]["n_obs"] == imaging()["table"].n_obs
+  assert contents["table"]["n_obs"] == imaging()["table_rna"].n_obs
   assert contents["slot"] == "attrs"
   assert "spatialdata_attrs" not in contents["store"]
   assert contents["store"]["cell_segmentation_source"] == "vendor"
@@ -614,7 +649,7 @@ def test_inventory_counts_cell_types():
 ])
 def test_inventory_counts_cell_type_ontology_terms(terms, expected):
   sdata = cells()
-  table = sdata["table"]
+  table = sdata["table_rna"]
   table.obs["cell_type_ontology_term_id"] = pd.Categorical([terms[i % len(terms)] for i in range(table.n_obs)])
   contents = inventory(sdata)
   assert contents["table"]["n_cell_type_ontology_terms"] == expected
@@ -632,7 +667,7 @@ def test_check_store_without_real_cell_types(label):
   sdata = cells()
   # neither the names nor the ontology terms are labels
   for column in ["cell_type", "cell_type_ontology_term_id"]:
-    sdata["table"].obs[column] = pd.Categorical([label] * sdata["table"].n_obs)
+    sdata["table_rna"].obs[column] = pd.Categorical([label] * sdata["table_rna"].n_obs)
   with pytest.raises(ValueError, match="'cell_type_source'] is set, but the dataset has no cell type annotations"):
     check_store(sdata, "The store is inconsistent:")
   update_attrs(sdata)

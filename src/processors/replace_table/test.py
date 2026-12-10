@@ -86,8 +86,8 @@ with warnings.catch_warnings(record=True) as caught:
 sdata_raw = sd.read_zarr(raw)
 assert spatialdata_test_data.element_names(sdata_out) == spatialdata_test_data.element_names(sdata_raw)
 assert sdata_out.attrs == sdata_raw.attrs, (sdata_out.attrs, sdata_raw.attrs)
-table = sdata_out.tables["table"]
-assert table.uns["spatialdata_attrs"] == sdata_raw.tables["table"].uns["spatialdata_attrs"]
+table = sdata_out.tables["table_rna"]
+assert table.uns["spatialdata_attrs"] == sdata_raw.tables["table_rna"].uns["spatialdata_attrs"]
 assert table.uns["normalization_id"] == "log_cp10k"
 assert np.array_equal(table.var["hvg"], processed.var["hvg"])
 assert np.array_equal(table.obsm["X_pca"], processed.obsm["X_pca"])
@@ -101,7 +101,7 @@ assert messages == [], messages
 
 print(">> The consolidated metadata lists the new table and is up to date", flush=True)
 metadata = consolidated(output)
-for key in ["tables/table/layers/normalized", "tables/table/obsm/X_pca", "tables/table/var/hvg", "tables/table/uns/normalization_id"]:
+for key in ["tables/table_rna/layers/normalized", "tables/table_rna/obsm/X_pca", "tables/table_rna/var/hvg", "tables/table_rna/uns/normalization_id"]:
   assert key in metadata, key
 fresh = temp_dir / "fresh.spatialdata.zarr"
 shutil.copytree(output, fresh)
@@ -119,7 +119,7 @@ assert different == [], different
 
 print(">> No file of the old table is left behind", flush=True)
 reference = temp_dir / "reference.spatialdata.zarr"
-sdata_raw.tables["table"] = processed
+sdata_raw.tables["table_rna"] = processed
 spatialdata_utils.write(sdata_raw, reference)
 out_tables, reference_tables = hashes(output, ["tables"]), hashes(reference, ["tables"])
 assert out_tables.keys() == reference_tables.keys(), set(out_tables) ^ set(reference_tables)
@@ -127,7 +127,7 @@ different = [name for name in out_tables if out_tables[name] != reference_tables
 assert different == [], different
 # a slot of the raw table that the processed table doesn't have
 with_donors = spatialdata_test_data.imaging()
-with_donors.tables["table"].obs["donor_id"] = "d1"
+with_donors.tables["table_rna"].obs["donor_id"] = "d1"
 raw_with_donors = temp_dir / "raw_with_donors.spatialdata.zarr"
 spatialdata_utils.write(with_donors, raw_with_donors)
 fewer_slots = spatialdata_utils.read_table(raw_with_donors)
@@ -135,9 +135,9 @@ del fewer_slots.obs["donor_id"]
 fewer_slots_output = temp_dir / "fewer_slots.spatialdata.zarr"
 out = replace(raw_with_donors, write_table(fewer_slots, "fewer_slots"), fewer_slots_output)
 assert out.returncode == 0, out.stdout + out.stderr
-left = [name for name in hashes(fewer_slots_output, ["tables"]) if name.startswith("tables/table/obs/donor_id/")]
+left = [name for name in hashes(fewer_slots_output, ["tables"]) if name.startswith("tables/table_rna/obs/donor_id/")]
 assert left == [], left
-assert "tables/table/obs/donor_id" not in consolidated(fewer_slots_output)
+assert "tables/table_rna/obs/donor_id" not in consolidated(fewer_slots_output)
 spatialdata_utils.check_store(sd.read_zarr(fewer_slots_output), "The output is inconsistent:")
 
 print(">> Running twice gives identical outputs", flush=True)

@@ -696,7 +696,7 @@ def test_update_constants():
 def test_read_spatialdata():
   sdata = spatialdata_test_data.imaging()
   store, obs, slot = read(sdata)
-  assert slot == "attrs" and store is sdata.attrs and obs is sdata.tables["table"].obs
+  assert slot == "attrs" and store is sdata.attrs and obs is sdata.tables["table_rna"].obs
   update_constants(sdata)
   assert sdata.attrs["dataset_organism_ontology_term_id"] == "NCBITaxon:10090"
   assert inventory(store, obs, slot)["values"]["organism"] == ["Mus musculus"]

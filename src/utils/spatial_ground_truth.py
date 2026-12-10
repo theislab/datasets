@@ -6,7 +6,7 @@ standard library, so the flags can also be computed from the metadata of a store
 """
 
 import dataset_metadata
-from dataset_metadata import GROUND_TRUTH_METHODS, TABLE, Item
+from dataset_metadata import GROUND_TRUTH_METHODS, TABLE, TABLES, Item
 from dataset_metadata import ITEMS as DATASET_ITEMS
 
 # element names of `file_spatial_raw.yaml`
@@ -14,8 +14,6 @@ IMAGES = ("image", "he_image")
 LABELS = ("cell_labels", "nucleus_labels")
 POINTS = ("transcripts",)
 SHAPES = ("cell_boundaries", "nucleus_boundaries", "cell_circles", "spots")
-# the tables, one per modality. The code still reads `TABLE` until the tables of the datasets are renamed.
-TABLES = ("table_rna", "table_prot")
 
 # the elements a table of cells or of spots annotates
 CELL_REGIONS = ("cell_labels", "cell_boundaries", "cell_circles")

@@ -18,7 +18,7 @@ from xarray import DataTree
 
 import dataset_metadata
 from dataset_metadata import CONSTANTS, DISEASE_COLUMNS, REQUIRED_COLUMNS, count_annotations
-from spatial_ground_truth import COORDINATE_SYSTEM, ITEMS, TABLE, check, flags
+from spatial_ground_truth import COORDINATE_SYSTEM, ITEMS, TABLE, check, flags, table_problems
 
 
 # the start of the names of mitochondrial genes: human, mouse and Drosophila
@@ -103,13 +103,24 @@ def add_obs_disease(table, par):
       table.obs[key] = pd.Categorical([par[key]] * table.n_obs)
 
 
+def default_table(sdata):
+  """The table of `sdata` that the components use (see `dataset_metadata.default_table`)."""
+  return sdata.tables[dataset_metadata.default_table(sdata.attrs, sdata.tables)]
+
+
 def set_dataset_attrs(sdata, par, **extra):
-  """Give `sdata` the attrs of a loader with arguments `par`: the dataset store of its table (see
-  `dataset_metadata.dataset_store`), `extra` without its unset values, and the `ground_truth_level` of its content.
-  The organism, assay and tissue must be in the `obs` of the table already (see `add_obs_constants`)."""
-  attrs = dataset_metadata.dataset_store(par, sdata.tables[TABLE].obs, ITEMS)
-  sdata.attrs = attrs | {key: value for key, value in extra.items() if value is not None}
-  sdata.attrs["ground_truth_level"] = flags(inventory(sdata))["ground_truth_level"]
+  """Give `sdata` the attrs of a loader with arguments `par`: the dataset store of its default table (see
+  `dataset_metadata.dataset_store`), `extra` without its unset values, and the `default_table`, `observation_unit` and
+  `ground_truth_level` of its content. The default table is `extra['default_table']`, or else the first table of
+  `dataset_metadata.TABLES` that `sdata` has. The organism, assay and tissue must be in the `obs` of every table
+  already (see `add_obs_constants`)."""
+  name = dataset_metadata.default_table({"default_table": extra.get("default_table")}, sdata.tables)
+  attrs = dataset_metadata.dataset_store(par, sdata.tables[name].obs, ITEMS)
+  sdata.attrs = attrs | {key: value for key, value in extra.items() if value is not None} | {"default_table": name}
+  flag = flags(inventory(sdata))
+  if flag["observation_unit"] is not None:
+    sdata.attrs["observation_unit"] = flag["observation_unit"]
+  sdata.attrs["ground_truth_level"] = flag["ground_truth_level"]
 
 
 def update_attrs(sdata):
@@ -262,7 +273,7 @@ def region_as_list(table):
   return table
 
 
-def read_table(path, name="table"):
+def read_table(path, name=TABLE):
   """Read a table of a SpatialData store, without reading the other elements."""
   return region_as_list(ad.read_zarr(Path(path) / "tables" / name))
 
@@ -277,7 +288,7 @@ def inventory(sdata):
   store, obs, slot = dataset_metadata.read(sdata)
   # the version of the format that spatialdata writes, not dataset metadata
   store = {key: value for key, value in store.items() if key != "spatialdata_attrs"}
-  table = sdata.tables[TABLE]
+  table = default_table(sdata)
   region = table.uns[TableModel.ATTRS_KEY]["region"]
   return {
     **dataset_metadata.inventory(store, obs, slot),
@@ -305,7 +316,7 @@ def unknown_cell_ids(sdata):
   if points is None or "cell_id" not in points.columns:
     return pd.Series(dtype="int64")
   cell_id = points["cell_id"].dropna()
-  unknown = cell_id[~cell_id.isin(list(sdata.tables[TABLE].obs_names))]
+  unknown = cell_id[~cell_id.isin(list(default_table(sdata).obs_names))]
   counts = unknown.value_counts().compute()
   # a categorical column also counts the categories that no transcript has
   return counts[counts > 0]
@@ -320,7 +331,11 @@ def raise_problems(problems, header):
 def check_store(sdata, header):
   """Raise a `ValueError` with `header` and one line per problem of `sdata`: what `spatial_ground_truth.check` finds,
   and transcripts assigned to cells that are not in the table."""
-  problems = check(inventory(sdata))
+  problems = table_problems(list(sdata.tables), sdata.attrs.get("default_table"))
+  if not any(name in sdata.tables for name in dataset_metadata.TABLES):
+    # without a table there is nothing else to check
+    raise_problems(problems, header)
+  problems += check(inventory(sdata))
   counts = unknown_cell_ids(sdata)
   if len(counts) > 0:
     problems.append(

@@ -67,7 +67,7 @@ PAR = {
   "tissue_ontology_term_id": "UBERON:0000992",
 }
 
-ELEMENTS = {"image", "cell_labels", "nucleus_labels", "transcripts", "cell_boundaries", "nucleus_boundaries", "table"}
+ELEMENTS = {"image", "cell_labels", "nucleus_labels", "transcripts", "cell_boundaries", "nucleus_boundaries", "table_rna"}
 
 # how the annotations file of the test is read
 ANNOTATIONS = [
@@ -211,6 +211,8 @@ assert sdata.attrs == {
   **{key: PAR[key] for key in ["counts_source", "counts_source_description"]},
   **{key: PAR[key] for key in ["cell_type_source", "cell_type_method", "cell_type_source_description"]},
   "micrometers_per_unit": experiment["pixel_size"],
+  "default_table": "table_rna",
+  "observation_unit": "cell",
   "ground_truth_level": "moderate",
 }, sdata.attrs
 
@@ -220,7 +222,7 @@ for _, name, element in sdata.gen_spatial_elements():
   assert list(get_transformation(element, get_all=True)) == ["global"], name
 
 print(">> The table has integer counts of genes only", flush=True)
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 assert table.n_obs == experiment["num_cells"], (table.n_obs, experiment["num_cells"])
 assert table.X is None
 assert list(table.layers) == ["counts"]
@@ -351,7 +353,7 @@ with_disease = temp_dir / "disease.spatialdata.zarr"
 out = run(*loader_args(archive, with_disease, csv, [*ANNOTATIONS, *DISEASE_ARGS]))
 assert out.returncode == 0, out.stdout + out.stderr
 disease_sdata = sd.read_zarr(with_disease)
-disease_obs = disease_sdata.tables["table"].obs
+disease_obs = disease_sdata.tables["table_rna"].obs
 assert [column for column in disease_obs.columns if column not in table.obs.columns] == list(DISEASE)
 for key, value in DISEASE.items():
   assert disease_obs[key].dtype == "category" and set(disease_obs[key]) == {value}, (key, set(disease_obs[key]))
@@ -422,7 +424,7 @@ assert replaced_sdata.attrs == {
   "lineage_source_description": "Lineages of a later study.",
 }, replaced_sdata.attrs
 # the annotation columns are kept without being named by --obs_columns
-assert "lineage" in replaced_sdata.tables["table"].obs and "sample" not in replaced_sdata.tables["table"].obs
+assert "lineage" in replaced_sdata.tables["table_rna"].obs and "sample" not in replaced_sdata.tables["table_rna"].obs
 spatialdata_utils.check_store(replaced_sdata, "The store is inconsistent:")
 replaced_flags = spatial_ground_truth.flags(spatialdata_utils.inventory(replaced_sdata))
 assert replaced_flags["ground_truth"] == ["cell_segmentation"], replaced_flags
@@ -453,9 +455,9 @@ assert vendor_sdata.attrs == {
   **{key: value for key, value in sdata.attrs.items() if key not in CELL_TYPE_KEYS},
   "ground_truth_level": "none",
 }, vendor_sdata.attrs
-vendor_obs = vendor_sdata.tables["table"].obs
+vendor_obs = vendor_sdata.tables["table_rna"].obs
 assert not {"cell_type", "lineage", "sample", "plate"} & set(vendor_obs.columns), list(vendor_obs.columns)
-assert vendor_sdata.tables["table"].n_obs == table.n_obs
+assert vendor_sdata.tables["table_rna"].n_obs == table.n_obs
 vendor_flags = spatial_ground_truth.flags(spatialdata_utils.inventory(vendor_sdata))
 assert vendor_flags["ground_truth"] == [] and not vendor_flags["has_cell_types"], vendor_flags
 assert vendor_flags["has_cell_segmentation"] and vendor_flags["has_transcript_assignment"], vendor_flags
@@ -489,7 +491,7 @@ kept = temp_dir / "kept.spatialdata.zarr"
 args = ["--cell_type_column", "final_CT", "--cell_id_column", "barcode", "--obs_columns", "barcode"]
 out = run(*loader_args(archive, kept, gzipped, [*args, "--counts_source_description", "Counted by someone."]))
 assert out.returncode == 0, out.stdout + out.stderr
-obs = sd.read_zarr(kept).tables["table"].obs
+obs = sd.read_zarr(kept).tables["table_rna"].obs
 assert sd.read_zarr(kept).attrs == {**sdata.attrs, "counts_source_description": "Counted by someone."}
 barcodes = obs["barcode"].astype(object).dropna()
 assert len(barcodes) == len(annotations) and (barcodes == barcodes.index).all()

@@ -260,7 +260,7 @@ print(sdata, flush=True)
 
 print(">> The store has the elements of the spec", flush=True)
 names = {name for _, name, _ in sdata.gen_elements()}
-assert names == {"he_image", "spots", "table"}, names
+assert names == {"he_image", "spots", "table_rna"}, names
 
 print(">> attrs hold the dataset metadata, where each item comes from and the scale", flush=True)
 fields = [key for key, field in dataset_metadata.FIELDS.items() if field.argument]
@@ -274,6 +274,8 @@ assert sdata.attrs == {
   "positions_source": "vendor",
   "positions_source_description": TAKEN,
   "micrometers_per_unit": micrometers_per_unit,
+  "default_table": "table_rna",
+  "observation_unit": "spot",
   "ground_truth_level": "none",
 }, sdata.attrs
 # the positions are whole pixels, so the grid is measured up to their rounding
@@ -285,7 +287,7 @@ for _, name, element in sdata.gen_spatial_elements():
   assert list(get_transformation(element, get_all=True)) == ["global"], name
 
 print(">> The table has the integer counts of every spot and gene of the feature-barcode matrix", flush=True)
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 assert list(table.obs_names) == barcodes
 assert list(table.var_names) == gene_ids
 assert table.X is None
@@ -382,7 +384,7 @@ with_disease = temp_dir / "disease.spatialdata.zarr"
 out = run(*loader_args(expression, spatial, with_disease, **DISEASE))
 assert out.returncode == 0, out.stdout + out.stderr
 disease_sdata = sd.read_zarr(with_disease)
-disease_obs = disease_sdata.tables["table"].obs
+disease_obs = disease_sdata.tables["table_rna"].obs
 assert [column for column in disease_obs.columns if column not in table.obs.columns] == list(DISEASE)
 for key, value in DISEASE.items():
   assert disease_obs[key].dtype == "category" and set(disease_obs[key]) == {value}, (key, set(disease_obs[key]))
@@ -400,7 +402,7 @@ filtered = temp_dir / "filtered.spatialdata.zarr"
 out = run(*loader_args(expression, spatial, filtered, **FILTERS, remove_mitochondrial="true"))
 assert out.returncode == 0, out.stdout + out.stderr
 sdata_filtered = sd.read_zarr(filtered)
-table_filtered = sdata_filtered.tables["table"]
+table_filtered = sdata_filtered.tables["table_rna"]
 keep_spots, keep_genes = expected_filtering(gene_counts, symbols)
 assert 0 < keep_spots.sum() < len(barcodes), keep_spots.sum()
 assert 0 < keep_genes.sum() < len(gene_ids), keep_genes.sum()
@@ -428,7 +430,7 @@ stained = temp_dir / "if.spatialdata.zarr"
 out = run(*loader_args(expression, spatial, stained, par=if_par, stain="if"))
 assert out.returncode == 0, out.stdout + out.stderr
 sdata_if = sd.read_zarr(stained)
-assert {name for _, name, _ in sdata_if.gen_elements()} == {"image", "spots", "table"}
+assert {name for _, name, _ in sdata_if.gen_elements()} == {"image", "spots", "table_rna"}
 assert sdata_if.attrs == {
   **{key: value for key, value in sdata.attrs.items() if not key.startswith("he_image")},
   "image_source": if_par["image_source"],
@@ -459,7 +461,7 @@ out = run(*loader_args(unversioned, spatial, unversioned_output))
 assert out.returncode == 0, out.stdout + out.stderr
 unversioned_sdata = sd.read_zarr(unversioned_output)
 assert unversioned_sdata.attrs["positions_source_description"] == TAKEN.replace(" 2.0.0", ""), unversioned_sdata.attrs
-assert "spaceranger_version" not in unversioned_sdata.tables["table"].uns
+assert "spaceranger_version" not in unversioned_sdata.tables["table_rna"].uns
 
 print(">> Every problem with the arguments is listed before anything is read", flush=True)
 without_image = {key: value for key, value in PAR.items() if not key.startswith("he_image")}

@@ -223,7 +223,7 @@ print(sdata, flush=True)
 
 print(">> The store has the elements of the spec", flush=True)
 names = {name for _, name, _ in sdata.gen_elements()}
-assert names == {"cell_circles", "table"}, names
+assert names == {"cell_circles", "table_rna"}, names
 
 print(">> attrs hold the dataset metadata, the scale and where each item comes from", flush=True)
 fields = [key for key, field in dataset_metadata.FIELDS.items() if field.argument]
@@ -235,6 +235,8 @@ assert sdata.attrs == {
   **{key: PAR[key] for key in ["positions_source", "positions_source_description"]},
   **{key: PAR[key] for key in ["cell_type_source", "cell_type_method", "cell_type_source_description"]},
   "micrometers_per_unit": 1.0,
+  "default_table": "table_rna",
+  "observation_unit": "cell",
   "ground_truth_level": "moderate",
 }, sdata.attrs
 
@@ -247,7 +249,7 @@ assert np.array_equal(
 )
 
 print(">> The table has the integer counts of the nuclei with both counts and a position", flush=True)
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 assert list(table.obs_names) == kept
 assert list(table.var_names) == gene_ids
 assert table.X is None
@@ -319,7 +321,7 @@ with_disease = temp_dir / "disease.spatialdata.zarr"
 out = run(*loader_args(tarball, with_disease, **DISEASE))
 assert out.returncode == 0, out.stdout + out.stderr
 disease_sdata = sd.read_zarr(with_disease)
-disease_obs = disease_sdata.tables["table"].obs
+disease_obs = disease_sdata.tables["table_rna"].obs
 assert [column for column in disease_obs.columns if column not in table.obs.columns] == list(DISEASE)
 for key, value in DISEASE.items():
   assert disease_obs[key].dtype == "category" and set(disease_obs[key]) == {value}, (key, set(disease_obs[key]))
@@ -359,7 +361,7 @@ real = make_tarball(temp_dir / "real.tar.gz", {**members, "matrix.mtx.gz": mtx(c
 real_output = temp_dir / "real.spatialdata.zarr"
 out = run(*loader_args(real, real_output))
 assert out.returncode == 0, out.stdout + out.stderr
-real_counts = sd.read_zarr(real_output).tables["table"].layers["counts"]
+real_counts = sd.read_zarr(real_output).tables["table_rna"].layers["counts"]
 assert np.issubdtype(real_counts.dtype, np.integer) and (real_counts != counts[keep]).nnz == 0
 
 print(">> The filters remove nuclei and genes from the table and nuclei from the circles", flush=True)
@@ -374,7 +376,7 @@ filtered = temp_dir / "filtered.spatialdata.zarr"
 out = run(*loader_args(tarball, filtered, **filters, remove_mitochondrial="true"))
 assert out.returncode == 0, out.stdout + out.stderr
 sdata_filtered = sd.read_zarr(filtered)
-table_filtered = sdata_filtered.tables["table"]
+table_filtered = sdata_filtered.tables["table_rna"]
 keep_cells, keep_genes = expected_filtering(counts[keep], symbols, filters)
 assert 0 < keep_cells.sum() < len(kept), keep_cells.sum()
 assert 0 < keep_genes.sum() < N_GENES - 2, keep_genes.sum()

@@ -1,8 +1,8 @@
 # Spatial spec: one table per modality
 
 Notes on the change to `file_spatial_raw.yaml` and `file_spatial_dataset.yaml` on this branch.
-From the BioHack spatial data loaders track. Agreed with Robrecht on 10 Dec 2026 (see Decisions). The spec files and
-the table check are done, the code still reads `table`.
+From the BioHack spatial data loaders track. Agreed with Robrecht on 10 Dec 2026 (see Decisions). The spec files, the
+table check and the shared code are done. The tests of the components are not run.
 
 ## What changed
 
@@ -14,11 +14,15 @@ the table check are done, the code still reads `table`.
 | Observation metadata | `obs` of `table` | `obs` of every table |
 | Checks outside the format | | `table_problems`: at least one table, `default_table` names one the dataset has |
 
-The two spec files, the spec tests and `table_problems` in `src/utils/spatial_ground_truth.py` are changed, and
-the spec tests in `src/utils` pass. The rest of the repository still expects `table` (`TABLE` in
-`src/utils/dataset_metadata.py`, `extract_table`, `replace_table`, `crop_spatial`, `validate_dataset`, the spatial
-loaders and their tests), and the test datasets in `resources_test` are stored with `table`. So `validate_dataset`
-rejects every existing dataset on this branch, and nothing calls `table_problems` yet.
+The shared code follows: `TABLE` is `table_rna`, `TABLES` names both tables, and `src/utils` reads the default table
+(`dataset_metadata.default_table`). `set_dataset_attrs` writes `default_table` and `observation_unit`, `check_store`
+runs `table_problems`, and `validate_dataset` checks for whole numbers in `table_rna` only. So the loaders, which use
+`TABLE`, write `table_rna` without a change of their own. `pytest src/utils` passes apart from two test files that
+need `mudata`, which were not run, and the synthetic test datasets pass the format check and `check_store`.
+
+Not run: the tests of the components (`viash test`), in which the table was renamed by search and replace. The test
+datasets in `resources_test` are still stored with `table`, so every test that reads one fails until they are
+regenerated.
 
 ## Why
 
@@ -83,8 +87,8 @@ One spec, as agreed.
 
 ## Next
 
-1. Rename in the code: `TABLE`, the processors, `validate_dataset`, the loaders, their tests. The names of the
-   fields are still to be confirmed with Robrecht before this.
-2. Call `table_problems` from `spatialdata_utils.check_store`, which `validate_dataset` and the loaders run.
-3. Regenerate the spatial test datasets in `resources_test`, which needs the maintainers.
-4. The protein branch of `process_spatial`.
+1. Run `viash ns test` and fix what the renamed tests still expect.
+2. Regenerate the spatial test datasets in `resources_test`, which needs the maintainers.
+3. Confirm the names of the fields with Robrecht: `table_rna`, `table_prot`, `default_table`, `observation_unit`.
+4. `crop_spatial`, `extract_table` and `replace_table` work on `table_rna`. A dataset with only `table_prot` needs
+   the protein branch of `process_spatial`.

@@ -80,10 +80,12 @@ def check_contents(path, format_type, header):
     # only spatial inputs need spatialdata, so the other inputs don't pay for importing it
     import spatialdata as sd
     import spatialdata_utils
+    from dataset_metadata import TABLE
 
     sdata = sd.read_zarr(path)
-    table = sdata.tables.get("table")
-    problems = counts_problems({"tables['table'].": table.layers} if table is not None else {})
+    # only the transcript counts are whole numbers: protein abundance can be an intensity
+    table = sdata.tables.get(TABLE)
+    problems = counts_problems({f"tables['{TABLE}'].": table.layers} if table is not None else {})
     try:
       # the ground truth checks include those of the dataset metadata
       spatialdata_utils.check_store(sdata, header)

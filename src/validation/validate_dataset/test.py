@@ -45,7 +45,7 @@ def with_transcripts(sdata, transcripts):
 
 def processed(sdata):
   """`sdata` with the slots that `process_spatial` adds to the table."""
-  table = sdata.tables["table"]
+  table = sdata.tables["table_rna"]
   rng = np.random.default_rng(0)
   table.layers["normalized"] = table.layers["counts"].astype(np.float64).log1p()
   table.var["hvg"] = True
@@ -284,11 +284,11 @@ assert "is missing slot" in out.stdout + out.stderr, out.stdout + out.stderr
 
 print(">> A spatial dataset whose counts are not counts fails", flush=True)
 sdata = spatialdata_test_data.spots()
-table = sdata.tables["table"]
+table = sdata.tables["table_rna"]
 table.layers["counts"] = sp.csr_matrix(table.layers["counts"], dtype=np.float64).log1p()
 out = validate("--input_spatial_raw", write_store(sdata, "normalised_counts"))
 assert out.returncode != 0
-assert f"  - tables['table'].{NOT_COUNTS}" in out.stderr, out.stdout + out.stderr
+assert f"  - tables['table_rna'].{NOT_COUNTS}" in out.stderr, out.stdout + out.stderr
 
 print(">> A spatial dataset without a required attr fails", flush=True)
 sdata = spatialdata_test_data.spots()
@@ -299,14 +299,14 @@ assert "attrs['dataset_name']" in out.stdout + out.stderr, out.stdout + out.stde
 
 print(">> A spatial dataset without a table fails", flush=True)
 sdata = spatialdata_test_data.spots()
-del sdata.tables["table"]
+del sdata.tables["table_rna"]
 out = validate("--input_spatial_raw", write_store(sdata, "no_table"))
 assert out.returncode != 0
-assert "tables['table']" in out.stdout + out.stderr, out.stdout + out.stderr
+assert "tables['table_rna']" in out.stdout + out.stderr, out.stdout + out.stderr
 
 print(">> A cell type source without cell types fails", flush=True)
 sdata = spatialdata_test_data.cells()
-sdata.tables["table"].obs = sdata.tables["table"].obs.drop(columns=["cell_type", "cell_type_ontology_term_id"])
+sdata.tables["table_rna"].obs = sdata.tables["table_rna"].obs.drop(columns=["cell_type", "cell_type_ontology_term_id"])
 out = validate("--input_spatial_raw", write_store(sdata, "no_cell_type"))
 assert out.returncode != 0
 assert "cell_type_source" in out.stdout + out.stderr, out.stdout + out.stderr
