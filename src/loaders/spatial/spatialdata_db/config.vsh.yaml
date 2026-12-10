@@ -1,0 +1,93 @@
+name: spatialdata_db
+namespace: loaders/spatial
+description: |
+  Load a 10x Xenium dataset of spatialdata-db (https://www.spatialdata-db.com) as a raw spatial dataset. The store
+  is taken as spatialdata-db has it, with the transcript counts in `table_rna`.
+
+  The dataset metadata comes from an audit of the dataset, as arguments. What is not passed is filled in from the
+  catalog of spatialdata-db where the catalog has it (name, url, organism, assay, tissue), and otherwise with the
+  value for "not known": no licence (`NOASSERTION`), `not_reported`, and for every item the source `third_party`
+  with method `unknown`, which says that spatialdata-db re-hosts it and nobody has audited who made it. Such a
+  dataset has no ground truth. Pass the sources and methods of an audit to change that.
+argument_groups:
+  - name: Inputs
+    arguments:
+      - name: --uid
+        type: string
+        description: The identifier of the dataset in spatialdata-db.
+        required: true
+        example: NHyd5DFysygNrkdu0000
+      - name: --input
+        type: file
+        direction: input
+        description: |
+          The store of the dataset, when it is already on disk. Without it the loader downloads the store, which
+          needs a LaminHub login (`lamin login`).
+        required: false
+      - name: --input_annotations
+        type: file
+        direction: input
+        description: |
+          A CSV file, optionally gzipped, with one row per annotated cell. The rows are joined to the cells by
+          cell id. Cells without a row get missing values; a row whose cell is not in the data is an error.
+          Goes together with `--cell_type_column` and the three `--cell_type_source` arguments.
+        required: false
+        example: annotations.csv.gz
+  - name: Annotations
+    description: Which columns of `--input_annotations` to use, as in `tenx_xenium`.
+    arguments:
+      - name: --cell_id_column
+        type: string
+        description: The column that holds the cell ids.
+        default: cell_id
+      - name: --cell_type_column
+        type: string
+        description: The column that holds the cell types, stored as `obs['cell_type']`.
+        required: false
+        example: final_CT
+      - name: --cell_type_missing
+        type: string
+        multiple: true
+        description: Values of the cell types that mean that the cell has no cell type, which become missing.
+        required: false
+  - __merge__: arguments_metadata.yaml
+  - __merge__: arguments_sources.yaml
+  - __merge__: /src/api/arguments_spatial_sources.yaml
+  - name: Outputs
+    arguments:
+      - name: --output
+        __merge__: /src/api/file_spatial_raw.yaml
+        direction: output
+        required: true
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/spatialdata_utils.py
+  - path: /src/utils/spatial_ground_truth.py
+  - path: /src/utils/dataset_metadata.py
+  - path: sddb_arguments.py
+test_resources:
+  - type: python_script
+    path: test.py
+  - path: /src/utils/spatialdata_utils.py
+  - path: /src/utils/spatial_ground_truth.py
+  - path: /src/utils/dataset_metadata.py
+  - path: /src/utils/spatialdata_test_data.py
+engines:
+  - type: docker
+    image: openproblems/base_python_spatial:1
+    setup:
+      - type: python
+        packages:
+          - spatialdata-db @ git+https://github.com/theislab/spatialdata-db-client@8bb0044
+          - lamindb
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midmem, midcpu, midtime]
+info:
+  type: dataset_loader
+  type_info:
+    label: Spatial dataset loader
+    summary: A component which generates a "Raw spatial dataset".

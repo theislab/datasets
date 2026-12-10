@@ -1,0 +1,89 @@
+name: Metadata
+description: |
+  As in `/src/api/arguments_dataset_metadata.yaml` and `/src/api/arguments_spatial_ontology.yaml`, but none is
+  required: what is not passed comes from the catalog of spatialdata-db, or is written as not known
+  (see `sddb_arguments.py`).
+arguments:
+  - name: --dataset_id
+    type: string
+    description: A unique identifier for the dataset. By default `spatialdata_db/<uid>`.
+    required: false
+  - name: --dataset_name
+    type: string
+    description: A human-readable name for the dataset. By default the title in the catalog.
+    required: false
+  - name: --dataset_summary
+    type: string
+    description: Short description of the dataset. By default the title in the catalog, which has no summary.
+    required: false
+  - name: --dataset_description
+    type: string
+    description: Long description of the dataset. By default the title and the study.
+    required: false
+  - name: --dataset_url
+    type: string
+    description: Link to the record of the original data. By default the one in the catalog.
+    required: false
+  - name: --dataset_reference
+    type: string
+    multiple: true
+    description: The DOI of each publication that describes the dataset. By default the DOI in the catalog.
+    required: false
+  - name: --dataset_source_id
+    type: string
+    multiple: true
+    description: |
+      Identifiers of the dataset in repositories, as `<prefix>:<accession>`. By default those of the catalog
+      whose prefix Open Problems knows.
+    required: false
+  - name: --dataset_license
+    type: string
+    description: Licence of the original data, as its source states it. By default `NOASSERTION`.
+    required: false
+  - name: --dataset_license_url
+    type: string
+    description: Link to the statement of the licence.
+    required: false
+  - name: --dataset_data_access
+    type: string
+    description: |
+      `open`, `controlled` or `not_applicable`. By default `not_applicable` when the organism is not human.
+      Required for human data.
+    required: false
+  - name: --dataset_genome_reference
+    type: string
+    description: By default `not_applicable`, as nothing is aligned in an imaging assay.
+    required: false
+  - name: --dataset_gene_annotation
+    type: string
+    description: By default `not_reported`.
+    required: false
+  - name: --dataset_gene_panel
+    type: string
+    description: Name of the gene panel.
+    required: false
+  - name: --dataset_cell_filtering
+    type: string
+    description: "`unfiltered`, `author_filtered` or `not_reported`. By default `not_reported`."
+    required: false
+  - name: --organism
+    type: string
+    required: false
+  - name: --organism_ontology_term_id
+    type: string
+    description: NCBI Taxonomy Ontology (`NCBITaxon:`) term. Needed when the catalog has none.
+    required: false
+  - name: --assay
+    type: string
+    required: false
+  - name: --assay_ontology_term_id
+    type: string
+    description: Experimental Factor Ontology (`EFO:`) term. Needed when the catalog has none.
+    required: false
+  - name: --tissue
+    type: string
+    required: false
+  - name: --tissue_ontology_term_id
+    type: string
+    description: Uber-anatomy ontology (`UBERON:`) term. Needed when the catalog has none.
+    required: false

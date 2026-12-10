@@ -1,0 +1,23 @@
+name: Sources of the counts and the cell types
+description: As in `/src/api/arguments_dataset_sources.yaml`, but none is required.
+arguments:
+  - name: --counts_source
+    type: string
+    description: Who made the counts. By default `third_party`.
+    required: false
+  - name: --counts_source_description
+    type: string
+    description: Who made the counts, and how. By default that spatialdata-db stores them and nobody audited them.
+    required: false
+  - name: --cell_type_source
+    type: string
+    description: Who made the cell types. Required with `--input_annotations`.
+    required: false
+  - name: --cell_type_method
+    type: string
+    description: "`manual`, `algorithmic`, `both` or `unknown`. Required with `--input_annotations`."
+    required: false
+  - name: --cell_type_source_description
+    type: string
+    description: Who made the cell types and how, in one or two sentences. Required with `--input_annotations`.
+    required: false
