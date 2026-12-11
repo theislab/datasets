@@ -416,18 +416,6 @@ info:
       # it has. `table_problems` in src/utils/spatial_ground_truth.py checks them.
       # Every table annotates the same element, its observations are a subset of that
       # element's instances, and it has the observation metadata in its `obs`.
-      #
-      # Limitation: only RNA and protein tables are specified, and one table per
-      # modality. Datasets of the following technologies are not loaded at all, also
-      # not in part. Future work.
-      # - Metabolites: MALDI-MSI, DESI-MSI.
-      # - Chromatin accessibility: spatial-ATAC-seq, spatial-ATAC-RNA-seq,
-      #   epigenomic MERFISH.
-      # - Histone marks: spatial CUT&Tag, spatial CUT&Tag+RNA, Spatial-Mux-seq.
-      # - Several resolutions of one measurement: Visium HD (one table per bin size).
-      #
-      # Limitation: Stereo-seq datasets are loaded with their default table (cells)
-      # only. The bin table that some stores also have (`square_025um`) is dropped.
       - type: anndata
         name: table_rna
         description: Transcript counts and metadata of the observations (cells or spots). Annotates exactly one of `cell_labels`, `cell_boundaries` or `cell_circles` when the observations are cells, or `spots` when they are spots.
@@ -549,9 +537,6 @@ info:
         description: Protein abundance and metadata of the observations (cells or spots). Annotates exactly one of `cell_labels`, `cell_boundaries` or `cell_circles` when the observations are cells, or `spots` when they are spots.
         required: false
         layers:
-          # Limitation: typed double because imaging readouts (CODEX, IMC, MIBI) are
-          # intensities. Sequenced tags (spatial CITE-seq) are integer counts, but
-          # that is not checked here.
           - type: double
             name: counts
             description: Raw protein abundance, as intensities or as counts of sequenced tags.
